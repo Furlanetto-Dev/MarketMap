@@ -1,0 +1,15 @@
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function serverErrorOf(body: unknown): string | null {
+  if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') return body.error
+  return null
+}
+
+export async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal })
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(serverErrorOf(body) ?? `HTTP ${response.status}`)
+  return body as T
+}
