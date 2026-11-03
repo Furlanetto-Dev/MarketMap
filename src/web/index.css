@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-surface: #0e1014;
+  --color-panel: #181b22;
+  --color-line: #2a2f3a;
+  --color-ink: #e6e8ec;
+  --color-ink-muted: #8b919e;
+  --animate-spotlight: spotlight 0.9s ease-in-out 3;
+
+  @keyframes spotlight {
+    0%,
+    100% {
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgb(255 255 255 / 0);
+    }
+    50% {
+      box-shadow: 0 0 0 2px #fff, 0 0 0 12px rgb(255 255 255 / 0.35);
+    }
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-surface font-sans text-ink antialiased;
+}
