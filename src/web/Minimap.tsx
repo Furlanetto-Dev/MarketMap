@@ -1,0 +1,83 @@
+import { useMemo, useRef } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
+import { changeFor } from '../shared/heatmap'
+import type { Period } from '../shared/heatmap'
+import { colorForChange } from './colors'
+import type { LaidOutNode } from './treemap-layout'
+import type { Size } from './useElementSize'
+import type { Point, View } from './zoom'
+
+const MINIMAP_WIDTH = 168
+
+type MinimapProps = {
+  baseLayout: LaidOutNode
+  size: Size
+  view: View
+  period: Period
+  onCenterOn: (contentPoint: Point) => void
+}
+
+export function Minimap({ baseLayout, size, view, period, onCenterOn }: MinimapProps) {
+  const ratio = MINIMAP_WIDTH / size.width
+  const height = size.height * ratio
+  const pressedRef = useRef(false)
+
+  const tiles = useMemo(
+    () =>
+      baseLayout.leaves().map((leaf) => {
+        const stock = leaf.data.stock
+        if (!stock) return null
+        return (
+          <rect
+            key={leaf.data.id}
+            x={leaf.x0 * ratio}
+            y={leaf.y0 * ratio}
+            width={Math.max(0, (leaf.x1 - leaf.x0) * ratio)}
+            height={Math.max(0, (leaf.y1 - leaf.y0) * ratio)}
+            fill={colorForChange(changeFor(stock, period), period)}
+          />
+        )
+      }),
+    [baseLayout, ratio, period],
+  )
+
+  function centerAt(event: ReactPointerEvent<SVGSVGElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    onCenterOn({ x: (event.clientX - bounds.left) / ratio, y: (event.clientY - bounds.top) / ratio })
+  }
+
+  return (
+    <svg
+      role="img"
+      aria-label="Minimapa: clique para ir até um ponto do mapa"
+      width={MINIMAP_WIDTH}
+      height={height}
+      className="absolute bottom-2 left-2 z-[5] cursor-pointer touch-none rounded border border-line bg-surface/90 shadow-lg"
+      onPointerDown={(event) => {
+        centerAt(event)
+        pressedRef.current = true
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        if (pressedRef.current) centerAt(event)
+      }}
+      onPointerUp={() => {
+        pressedRef.current = false
+      }}
+      onPointerCancel={() => {
+        pressedRef.current = false
+      }}
+    >
+      {tiles}
+      <rect
+        x={(view.offsetX / view.scale) * ratio}
+        y={(view.offsetY / view.scale) * ratio}
+        width={(size.width / view.scale) * ratio}
+        height={(size.height / view.scale) * ratio}
+        fill="rgb(255 255 255 / 0.12)"
+        stroke="white"
+        strokeWidth={1.5}
+      />
+    </svg>
+  )
+}
