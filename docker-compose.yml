@@ -1,0 +1,23 @@
+name: hypeinvest
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: hypeinvest
+      POSTGRES_PASSWORD: hypeinvest
+      POSTGRES_DB: hypeinvest
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hypeinvest -d hypeinvest"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db-data:
