@@ -7,9 +7,16 @@ function serverErrorOf(body: unknown): string | null {
   return null
 }
 
-export async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal })
+async function jsonOf<T>(response: Response): Promise<T> {
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw new Error(serverErrorOf(body) ?? `HTTP ${response.status}`)
   return body as T
+}
+
+export async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  return jsonOf<T>(await fetch(url, { signal }))
+}
+
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  return jsonOf<T>(await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))
 }
