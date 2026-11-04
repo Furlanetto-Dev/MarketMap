@@ -12,6 +12,7 @@ import { StockSearch } from './StockSearch'
 import { useHeatmap } from './useHeatmap'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { usePersistentState } from './usePersistentState'
+import { useVisitRegistration } from './useVisitRegistration'
 
 const StockPanel = lazy(() => import('./StockPanel').then((module) => ({ default: module.StockPanel })))
 
@@ -80,6 +81,7 @@ function searchOptionsOf(snapshot: HeatmapSnapshot | null, period: Period): Sear
 }
 
 export function App() {
+  useVisitRegistration()
   const { snapshot, error } = useHeatmap()
   const [period, setPeriod] = usePersistentState<Period>('hypeinvest:period', '1d', isPeriod)
   const [universe, setUniverse] = usePersistentState<Universe>('hypeinvest:universe', 'b3', isUniverse)
