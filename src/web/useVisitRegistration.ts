@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
+import { analyticsHeaders, track } from './analytics'
 import { fetchJson, messageOf } from './api'
-import { isInsideDiscord, signInWithDiscord } from './discord'
+import { signInWithDiscord } from './discord'
+import { isInsideDiscord } from './launch'
 
 type ClientConfig = { discordClientId: string | null }
 
@@ -12,11 +14,16 @@ async function registerVisit(): Promise<void> {
     if (discordClientId) await signInWithDiscord(discordClientId)
     return
   }
-  await fetch('/api/visits', { method: 'POST', keepalive: true })
+  await fetch('/api/visits', { method: 'POST', keepalive: true, headers: analyticsHeaders() })
+}
+
+function reportFailedRegistration(error: unknown) {
+  console.warn(`Visita não registrada: ${messageOf(error)}`)
+  if (isInsideDiscord()) track('discord_sign_in_failed', { message: messageOf(error) })
 }
 
 export function useVisitRegistration() {
   useEffect(() => {
-    registration ??= registerVisit().catch((error: unknown) => console.warn(`Visita não registrada: ${messageOf(error)}`))
+    registration ??= registerVisit().catch(reportFailedRegistration)
   }, [])
 }

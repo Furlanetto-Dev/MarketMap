@@ -1,3 +1,5 @@
+import { analyticsHeaders } from './analytics'
+
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -14,9 +16,9 @@ async function jsonOf<T>(response: Response): Promise<T> {
 }
 
 export async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  return jsonOf<T>(await fetch(url, { signal }))
+  return jsonOf<T>(await fetch(url, { signal, headers: analyticsHeaders() }))
 }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {
-  return jsonOf<T>(await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))
+  return jsonOf<T>(await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...analyticsHeaders() }, body: JSON.stringify(body) }))
 }
