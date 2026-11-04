@@ -30,6 +30,7 @@ locals {
   app_port             = 8811
   database_name        = "hypeinvest"
   database_user        = "hypeinvest"
+  trusted_proxy_hops   = 1
 }
 
 provider "dokploy" {
@@ -99,6 +100,9 @@ resource "dokploy_application" "hypeinvest" {
     QUOTES_FAKE=false
     BRAPI_TOKEN=${var.brapi_token}
     DATABASE_URL=${local.database_url}
+    DISCORD_CLIENT_ID=${var.discord_client_id}
+    DISCORD_CLIENT_SECRET=${var.discord_client_secret}
+    TRUSTED_PROXY_HOPS=${local.trusted_proxy_hops}
   EOT
 }
 
