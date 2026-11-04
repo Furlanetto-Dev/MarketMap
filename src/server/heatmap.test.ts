@@ -200,6 +200,17 @@ describe('createHeatmapService', () => {
     expect(await service.snapshot()).toBe(first)
   })
 
+  test('picks up history loaded after the first snapshot once the period bases expire', async () => {
+    let nowMs = Date.parse('2026-11-03T14:00:00Z')
+    const closesByTicker: Record<string, HistoryPoint[]> = {}
+    const { source } = countingSource(async () => QUOTES)
+    const service = createHeatmapService({ source, history: historyFrom(closesByTicker), now: () => new Date(nowMs), isTradingWindow: () => true })
+    expect((await service.snapshot()).universes.ibov[1]!.stocks[0]!.changes.all).toBeUndefined()
+    closesByTicker.PETR4 = PETR4_CLOSES
+    nowMs += 16 * 60_000
+    expect((await service.snapshot()).universes.ibov[1]!.stocks[0]!.changes.all).toEqual({ percent: 500, baseDate: '1998-03-16' })
+  })
+
   test('fills period changes from the price history', async () => {
     const { source } = countingSource(async () => QUOTES)
     const history = historyFrom({ PETR4: PETR4_CLOSES })

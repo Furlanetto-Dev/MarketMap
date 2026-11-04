@@ -11,6 +11,7 @@ const SNAPSHOT_TTL_IN_SESSION_MS = 50_000
 const SNAPSHOT_TTL_OFF_SESSION_MS = 30 * 60_000
 const RETRY_AFTER_FAILURE_MS = 30_000
 const INDEX_MEMBERS_TTL_MS = 6 * 60 * 60_000
+const PERIOD_BASES_TTL_MS = 15 * 60_000
 
 type Timed<T> = { value: T; at: number }
 
@@ -29,12 +30,15 @@ function isYoungerThan(entry: Timed<unknown>, maxAgeMs: number, nowMs: number): 
   return nowMs - entry.at < maxAgeMs
 }
 
-function createDailyBases(history: PriceHistory) {
+function createPeriodBasesCache(history: PriceHistory) {
   let day: string | null = null
+  let computedAt = 0
   let byTicker = new Map<string, RangeBases>()
-  return async function basesOn(today: string, tickers: string[]): Promise<Map<string, RangeBases>> {
-    if (day !== today) {
+  return async function basesOn(instant: Date, tickers: string[]): Promise<Map<string, RangeBases>> {
+    const today = brazilMarketDateOf(instant)
+    if (day !== today || instant.getTime() - computedAt >= PERIOD_BASES_TTL_MS) {
       day = today
+      computedAt = instant.getTime()
       byTicker = new Map()
     }
     const missing = tickers.filter((ticker) => !byTicker.has(ticker))
@@ -55,12 +59,12 @@ export function createHeatmapService({
   let latest: Timed<HeatmapSnapshot> | null = null
   let lastFailureAt: number | null = null
   let inFlight: Promise<HeatmapSnapshot> | null = null
-  const basesOn = history ? createDailyBases(history) : null
+  const basesOn = history ? createPeriodBasesCache(history) : null
 
   async function periodBases(instant: Date, indexMembers: IndexMember[], quotes: Map<string, Quote>): Promise<Map<string, RangeBases> | null> {
     if (!basesOn) return null
     try {
-      return await basesOn(brazilMarketDateOf(instant), heatmapTickers(indexMembers, quotes))
+      return await basesOn(instant, heatmapTickers(indexMembers, quotes))
     } catch (error) {
       console.error(`Histórico indisponível nesta atualização: ${messageOf(error)}`)
       return null
