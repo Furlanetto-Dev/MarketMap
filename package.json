@@ -11,7 +11,7 @@
     "start": "bun src/server/index.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "db:up": "docker compose up -d --wait db",
+    "db:up": "docker compose up -d --wait",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/server/db/migrate.ts",
     "db:seed": "bun scripts/seed.ts",
