@@ -1,4 +1,4 @@
-import { date, numeric, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { date, inet, integer, numeric, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 import { SHARE_EVENT_KINDS } from '../b3-share-events'
 
 export const CLOSE_SOURCES = ['seed', 'brapi'] as const
@@ -44,6 +44,28 @@ export const historyWindows = pgTable('history_windows', {
   ticker: text('ticker').primaryKey(),
   reliableFrom: date('reliable_from', { mode: 'string' }).notNull(),
 })
+
+export const VISITOR_KINDS = ['web', 'discord'] as const
+
+export const visitors = pgTable(
+  'visitors',
+  {
+    kind: text('kind', { enum: VISITOR_KINDS }).notNull(),
+    key: text('key').notNull(),
+    ip: inet('ip'),
+    userAgent: text('user_agent'),
+    discordUsername: text('discord_username'),
+    discordGlobalName: text('discord_global_name'),
+    discordGuildNick: text('discord_guild_nick'),
+    discordGuildId: text('discord_guild_id'),
+    visits: integer('visits').notNull().default(1),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.kind, table.key] })],
+)
+
+export type VisitorRow = typeof visitors.$inferInsert
 
 export type DailyCloseRow = typeof dailyCloses.$inferInsert
 
