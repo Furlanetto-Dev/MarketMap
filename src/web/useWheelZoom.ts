@@ -12,6 +12,8 @@ const ANIMATION_MS = 260
 
 type WheelZoomOptions = { maxScale: number; resetKey: string }
 
+export type ZoomInput = 'wheel' | 'trackpad_pinch' | 'scroll_pan' | 'pinch' | 'drag' | 'button' | 'keyboard' | 'minimap' | 'search'
+
 function wheelPixels(delta: number, event: WheelEvent): number {
   return event.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * WHEEL_LINE_HEIGHT_PX : delta
 }
@@ -42,6 +44,7 @@ export function useWheelZoom(containerRef: RefObject<HTMLElement | null>, size: 
   const sizeRef = useRef(size)
   const maxScaleRef = useRef(maxScale)
   const draggedRef = useRef(false)
+  const lastInputRef = useRef<ZoomInput>('wheel')
   const animationFrameRef = useRef<number | null>(null)
 
   const commit = useCallback((next: View) => {
@@ -102,13 +105,16 @@ export function useWheelZoom(containerRef: RefObject<HTMLElement | null>, size: 
       event.preventDefault()
       stopAnimation()
       if (event.shiftKey) {
+        lastInputRef.current = 'scroll_pan'
         moveCamera({ x: wheelPixels(event.deltaY || event.deltaX, event), y: 0 })
         return
       }
       if (isHorizontalSwipe(event)) {
+        lastInputRef.current = 'scroll_pan'
         moveCamera({ x: wheelPixels(event.deltaX, event), y: 0 })
         return
       }
+      lastInputRef.current = isTrackpadPinch(event) ? 'trackpad_pinch' : 'wheel'
       const sensitivity = isTrackpadPinch(event) ? PINCH_ZOOM_SENSITIVITY : WHEEL_ZOOM_SENSITIVITY
       const factor = Math.exp(-wheelPixels(event.deltaY, event) * sensitivity)
       commit(zoomedAround(viewRef.current, factor, localPoint(event), sizeRef.current, maxScaleRef.current))
@@ -145,6 +151,7 @@ export function useWheelZoom(containerRef: RefObject<HTMLElement | null>, size: 
       if (!other && isStillAClick(current)) return
       const startsDragging = !draggedRef.current
       draggedRef.current = true
+      lastInputRef.current = other ? 'pinch' : 'drag'
       if (other) pinchTo(current, previous, other)
       else moveCamera({ x: previous.x - current.x, y: previous.y - current.y })
       pointers.set(event.pointerId, current)
@@ -171,7 +178,8 @@ export function useWheelZoom(containerRef: RefObject<HTMLElement | null>, size: 
   }, [containerRef, commit, stopAnimation])
 
   const zoomBy = useCallback(
-    (factor: number) => {
+    (factor: number, input: ZoomInput) => {
+      lastInputRef.current = input
       const center = { x: sizeRef.current.width / 2, y: sizeRef.current.height / 2 }
       animateTo(zoomedAround(viewRef.current, factor, center, sizeRef.current, maxScaleRef.current))
     },
@@ -179,14 +187,24 @@ export function useWheelZoom(containerRef: RefObject<HTMLElement | null>, size: 
   )
 
   const moveCameraBy = useCallback(
-    (delta: Point) => animateTo(cameraMovedBy(viewRef.current, delta, sizeRef.current, maxScaleRef.current)),
+    (delta: Point, input: ZoomInput) => {
+      lastInputRef.current = input
+      animateTo(cameraMovedBy(viewRef.current, delta, sizeRef.current, maxScaleRef.current))
+    },
     [animateTo],
   )
 
-  const reset = useCallback(() => animateTo(IDENTITY_VIEW), [animateTo])
+  const reset = useCallback(
+    (input: ZoomInput) => {
+      lastInputRef.current = input
+      animateTo(IDENTITY_VIEW)
+    },
+    [animateTo],
+  )
 
   const centerOn = useCallback(
     (contentPoint: Point) => {
+      lastInputRef.current = 'minimap'
       stopAnimation()
       commit(viewCenteredOn(contentPoint, viewRef.current.scale, sizeRef.current, maxScaleRef.current))
     },
@@ -194,9 +212,14 @@ export function useWheelZoom(containerRef: RefObject<HTMLElement | null>, size: 
   )
 
   const focusOn = useCallback(
-    (rect: Rect, viewportFraction: number) => animateTo(viewFocusing(rect, viewportFraction, sizeRef.current, maxScaleRef.current)),
+    (rect: Rect, viewportFraction: number) => {
+      lastInputRef.current = 'search'
+      animateTo(viewFocusing(rect, viewportFraction, sizeRef.current, maxScaleRef.current))
+    },
     [animateTo],
   )
+
+  const lastInput = useCallback(() => lastInputRef.current, [])
 
   const isZoomed = useCallback(() => viewRef.current.scale > MIN_SCALE, [])
 
@@ -211,6 +234,7 @@ export function useWheelZoom(containerRef: RefObject<HTMLElement | null>, size: 
     focusOn,
     isZoomed,
     wasDragged,
+    lastInput,
     canZoomIn: view.scale < maxScale,
     canZoomOut: view.scale > MIN_SCALE,
   }

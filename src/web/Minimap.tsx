@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { changeFor } from '../shared/heatmap'
 import type { Period } from '../shared/heatmap'
+import { track } from './analytics'
 import { colorForChange } from './colors'
 import type { LaidOutNode } from './treemap-layout'
 import type { Size } from './useElementSize'
@@ -54,6 +55,7 @@ export function Minimap({ baseLayout, size, view, period, onCenterOn }: MinimapP
       height={height}
       className="absolute bottom-2 left-2 z-[5] cursor-pointer touch-none rounded border border-line bg-surface/90 shadow-lg"
       onPointerDown={(event) => {
+        track('minimap_used')
         centerAt(event)
         pressedRef.current = true
         event.currentTarget.setPointerCapture(event.pointerId)

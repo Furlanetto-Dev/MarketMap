@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react
 import type { MouseEvent as ReactMouseEvent, Ref } from 'react'
 import { changeFor, weightedChangePercent } from '../shared/heatmap'
 import type { HeatmapSnapshot, HeatmapStock, Period, Universe } from '../shared/heatmap'
+import { setAnalyticsContext, track } from './analytics'
 import { colorForChange } from './colors'
 import { formatChange, formatDate, formatMarketCap, formatPrice, formatWeight } from './format'
 import { Minimap } from './Minimap'
@@ -24,6 +25,9 @@ const ZOOM_STEP = 1.6
 const PAN_STEP_VIEWPORT_FRACTION = 0.2
 const FOCUS_VIEWPORT_FRACTION = 0.22
 const SPOTLIGHT_MS = 2_800
+const HOVER_INTEREST_MS = 700
+const ZOOM_SETTLE_MS = 1_200
+const REPORTED_SCALE_DECIMALS = 100
 
 const MAX_SCALE: Record<Universe, number> = { ibov: 12, b3: 64 }
 
@@ -142,7 +146,10 @@ function StockTile({ node, period, maxFontPx, spotlighted, onHover, onSelectStoc
       onClick={(event) => {
         event.stopPropagation()
         onHover(null)
-        if (isKeyboardActivation(event) || !wasDragged()) onSelectStock(stock.ticker)
+        const keyboard = isKeyboardActivation(event)
+        if (!keyboard && wasDragged()) return
+        track('stock_opened', { ticker: stock.ticker, method: keyboard ? 'keyboard' : 'click' })
+        onSelectStock(stock.ticker)
       }}
     >
       {showsLabel && <span className="font-semibold">{stock.ticker}</span>}
@@ -276,7 +283,7 @@ export function Heatmap({
   const [hover, setHover] = useState<Hover | null>(null)
   const [spotlight, setSpotlight] = useState<Spotlight | null>(null)
   const handledFocusRef = useRef<number | null>(null)
-  const { view, zoomBy, moveCameraBy, reset, centerOn, focusOn, isZoomed, wasDragged, canZoomIn, canZoomOut } = useWheelZoom(containerRef, size, {
+  const { view, zoomBy, moveCameraBy, reset, centerOn, focusOn, isZoomed, wasDragged, lastInput, canZoomIn, canZoomOut } = useWheelZoom(containerRef, size, {
     maxScale: MAX_SCALE[universe],
     resetKey: `${universe}|${zoomedSector ?? ''}`,
   })
@@ -298,11 +305,11 @@ export function Heatmap({
   useImperativeHandle(
     ref,
     () => ({
-      zoomIn: () => zoomBy(ZOOM_STEP),
-      zoomOut: () => zoomBy(1 / ZOOM_STEP),
-      reset,
+      zoomIn: () => zoomBy(ZOOM_STEP, 'keyboard'),
+      zoomOut: () => zoomBy(1 / ZOOM_STEP, 'keyboard'),
+      reset: () => reset('keyboard'),
       pan: (direction) =>
-        moveCameraBy({ x: direction.x * size.width * PAN_STEP_VIEWPORT_FRACTION, y: direction.y * size.height * PAN_STEP_VIEWPORT_FRACTION }),
+        moveCameraBy({ x: direction.x * size.width * PAN_STEP_VIEWPORT_FRACTION, y: direction.y * size.height * PAN_STEP_VIEWPORT_FRACTION }, 'keyboard'),
       isZoomed,
     }),
     [zoomBy, reset, moveCameraBy, isZoomed, size],
@@ -322,6 +329,25 @@ export function Heatmap({
     const timer = setTimeout(() => setSpotlight(null), SPOTLIGHT_MS)
     return () => clearTimeout(timer)
   }, [spotlight])
+
+  const hoveredTicker = hover?.ticker ?? null
+  useEffect(() => {
+    if (!hoveredTicker) return
+    const timer = setTimeout(() => track('stock_hovered', { ticker: hoveredTicker }), HOVER_INTEREST_MS)
+    return () => clearTimeout(timer)
+  }, [hoveredTicker])
+
+  const reportedScaleRef = useRef(1)
+  useEffect(() => {
+    setAnalyticsContext({ zoom: view.scale })
+    const timer = setTimeout(() => {
+      const scale = Math.round(view.scale * REPORTED_SCALE_DECIMALS) / REPORTED_SCALE_DECIMALS
+      if (scale === reportedScaleRef.current) return
+      reportedScaleRef.current = scale
+      track('zoom_changed', { scale, method: lastInput() })
+    }, ZOOM_SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [view.scale, lastInput])
 
   const sectorZoomed = zoomedSector !== null
   const maxFontPx = maxLabelFontPx(view.scale, sectorZoomed)
@@ -376,9 +402,9 @@ export function Heatmap({
           canZoomIn={canZoomIn}
           canZoomOut={canZoomOut}
           helpOpen={helpOpen}
-          onZoomIn={() => zoomBy(ZOOM_STEP)}
-          onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
-          onReset={reset}
+          onZoomIn={() => zoomBy(ZOOM_STEP, 'button')}
+          onZoomOut={() => zoomBy(1 / ZOOM_STEP, 'button')}
+          onReset={() => reset('button')}
           onToggleHelp={onToggleHelp}
         />
       )}
