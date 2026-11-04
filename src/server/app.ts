@@ -3,11 +3,17 @@ import type { Context } from 'hono'
 import { getConnInfo, serveStatic } from 'hono/bun'
 import { compress } from 'hono/compress'
 import { z } from 'zod'
+import { EVENTS_PATH, SESSION_HEADER, SURFACE_HEADER, isSurface } from '../shared/analytics'
 import { isHistoryRange, locateStock } from '../shared/heatmap'
+import { disabledAnalytics } from './analytics/analytics'
+import type { Analytics } from './analytics/analytics'
+import { MAX_EVENT_BATCH_BYTES, eventBatchSchema, eventRowsOf } from './analytics/event-batch'
+import { NO_SESSION_ID, emptyEventRow } from './analytics/rows'
+import type { EventRow, HttpRequestRow } from './analytics/rows'
 import { clientIpOf } from './client-ip'
 import { brazilMarketDateOf } from './dates'
 import { exchangeDiscordCode, fetchDiscordIdentity } from './discord-oauth'
-import type { DiscordCredentials } from './discord-oauth'
+import type { DiscordCredentials, DiscordIdentity } from './discord-oauth'
 import type { HeatmapService } from './heatmap-service'
 import { defaultFetcher, messageOf } from './http'
 import type { Fetcher } from './http'
@@ -16,6 +22,9 @@ import type { PriceHistory } from './price-history'
 import type { VisitorLog } from './visitors'
 
 const BUILT_WEB_ROOT = './dist'
+const SESSION_ID = /^[0-9a-f-]{36}$/i
+const MAX_LOGGED_QUERY_LENGTH = 500
+const DURATION_DECIMALS = 100
 
 const discordTokenRequest = z.object({
   code: z.string().min(1),
@@ -23,6 +32,7 @@ const discordTokenRequest = z.object({
     .string()
     .regex(/^\d{5,25}$/)
     .nullish(),
+  sessionId: z.uuid().nullish(),
 })
 
 export type DiscordSignIn = { credentials: DiscordCredentials; fetch?: Fetcher }
@@ -32,6 +42,7 @@ export type AppDependencies = {
   history: PriceHistory | null
   visitors?: VisitorLog | null
   discord?: DiscordSignIn | null
+  analytics?: Analytics
   trustedProxyHops?: number
   now?: () => Date
 }
@@ -48,7 +59,33 @@ function logVisitFailure(error: unknown) {
   console.error(`Visita não registrada: ${messageOf(error)}`)
 }
 
-export function createApp({ heatmap, history, visitors = null, discord = null, trustedProxyHops = 0, now = () => new Date() }: AppDependencies): Hono {
+function sessionIdOf(c: Context): string {
+  const header = c.req.header(SESSION_HEADER) ?? ''
+  return SESSION_ID.test(header) ? header.toLowerCase() : ''
+}
+
+function surfaceOf(c: Context): string {
+  const header = c.req.header(SURFACE_HEADER)
+  return isSurface(header) ? header : ''
+}
+
+function jsonOrNull(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+export function createApp({
+  heatmap,
+  history,
+  visitors = null,
+  discord = null,
+  analytics = disabledAnalytics,
+  trustedProxyHops = 0,
+  now = () => new Date(),
+}: AppDependencies): Hono {
   const app = new Hono()
 
   function requestIpOf(c: Context): string | null {
@@ -58,6 +95,52 @@ export function createApp({ heatmap, history, visitors = null, discord = null, t
   function userAgentOf(c: Context): string | null {
     return c.req.header('user-agent') ?? null
   }
+
+  function httpRequestRow(c: Context, durationMs: number): HttpRequestRow {
+    return {
+      received_at: now().toISOString(),
+      method: c.req.method,
+      path: c.req.path,
+      query: new URL(c.req.url).search.slice(1, MAX_LOGGED_QUERY_LENGTH + 1),
+      status: c.res.status,
+      duration_ms: Math.round(durationMs * DURATION_DECIMALS) / DURATION_DECIMALS,
+      response_bytes: Number(c.res.headers.get('content-length')) || 0,
+      ip: requestIpOf(c) ?? '',
+      user_agent: userAgentOf(c) ?? '',
+      referer: c.req.header('referer') ?? '',
+      session_id: sessionIdOf(c),
+      surface: surfaceOf(c),
+    }
+  }
+
+  function discordEventRow(c: Context, event: string, sessionId: string | null | undefined, properties: Record<string, string>): EventRow {
+    return {
+      ...emptyEventRow(event, now()),
+      session_id: sessionId ?? NO_SESSION_ID,
+      surface: 'discord',
+      ip: requestIpOf(c) ?? '',
+      user_agent: userAgentOf(c) ?? '',
+      properties,
+    }
+  }
+
+  function signedInRow(c: Context, identity: DiscordIdentity, sessionId: string | null | undefined): EventRow {
+    return {
+      ...discordEventRow(c, 'discord_signed_in', sessionId, {
+        username: identity.username,
+        global_name: identity.globalName ?? '',
+        guild_nick: identity.guildNick ?? '',
+      }),
+      discord_user_id: identity.userId,
+      discord_guild_id: identity.guildId ?? '',
+    }
+  }
+
+  app.use('*', async (c, next) => {
+    const startedAt = performance.now()
+    await next()
+    if (c.req.path !== EVENTS_PATH) analytics.recordRequest(httpRequestRow(c, performance.now() - startedAt))
+  })
 
   app.use('/api/*', compress())
 
@@ -92,6 +175,16 @@ export function createApp({ heatmap, history, visitors = null, discord = null, t
     return c.body(null, 204)
   })
 
+  app.post(EVENTS_PATH, async (c) => {
+    if (Number(c.req.header('content-length')) > MAX_EVENT_BATCH_BYTES) return c.json({ error: 'lote grande demais' }, 413)
+    const body = await c.req.text()
+    if (body.length > MAX_EVENT_BATCH_BYTES) return c.json({ error: 'lote grande demais' }, 413)
+    const batch = eventBatchSchema.safeParse(jsonOrNull(body))
+    if (!batch.success) return c.json({ error: 'lote inválido' }, 400)
+    analytics.recordEvents(eventRowsOf(batch.data, { receivedAt: now(), ip: requestIpOf(c) ?? '', userAgent: userAgentOf(c) ?? '' }))
+    return c.body(null, 204)
+  })
+
   app.post('/api/discord/token', async (c) => {
     if (!discord) return c.json({ error: 'login com Discord não configurado' }, 503)
     const request = discordTokenRequest.safeParse(await c.req.json().catch(() => null))
@@ -101,9 +194,11 @@ export function createApp({ heatmap, history, visitors = null, discord = null, t
       const accessToken = await exchangeDiscordCode(fetcher, discord.credentials, request.data.code)
       const identity = await fetchDiscordIdentity(fetcher, accessToken, request.data.guildId ?? null)
       await visitors?.recordDiscordVisit({ ...identity, ip: requestIpOf(c), userAgent: userAgentOf(c) }).catch(logVisitFailure)
+      analytics.recordEvents([signedInRow(c, identity, request.data.sessionId)])
       return c.json({ accessToken })
     } catch (error) {
       console.error('Login com Discord falhou', error)
+      analytics.recordEvents([discordEventRow(c, 'discord_sign_in_failed', request.data.sessionId, { message: messageOf(error) })])
       return c.json({ error: messageOf(error) }, 502)
     }
   })
