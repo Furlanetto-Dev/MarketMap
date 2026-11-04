@@ -1,6 +1,7 @@
-import { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PERIODS, UNIVERSES, changeFor, isPeriod, isUniverse, locateStock, weightedChangePercent } from '../shared/heatmap'
 import type { HeatmapSector, HeatmapSnapshot, HeatmapStock, Period, Universe } from '../shared/heatmap'
+import { setAnalyticsContext, startAnalytics, track } from './analytics'
 import { changeScaleGradient, colorForChange, scaleBounds } from './colors'
 import { formatChange, formatTime } from './format'
 import { Heatmap } from './Heatmap'
@@ -113,9 +114,30 @@ export function App() {
     }
   })
 
-  const toggleHelp = useCallback(() => setHelpOpen((open) => !open), [])
+  useEffect(() => setAnalyticsContext({ universe, period: effectivePeriod }), [universe, effectivePeriod])
 
-  function changeUniverse(next: Universe) {
+  useEffect(() => startAnalytics(), [])
+
+  const toggleHelp = useCallback(() => {
+    track('help_toggled', { open: !helpOpen })
+    setHelpOpen(!helpOpen)
+  }, [helpOpen])
+
+  const zoomSector = useCallback(
+    (sector: string | null) => {
+      track('sector_zoomed', { sector: sector ?? zoomedSectorName ?? '', action: sector ? 'in' : 'out' })
+      setZoomedSectorName(sector)
+    },
+    [zoomedSectorName],
+  )
+
+  function changePeriod(next: Period) {
+    track('period_changed', { from: effectivePeriod, to: next })
+    setPeriod(next)
+  }
+
+  function switchUniverse(next: Universe, via: 'toggle' | 'search') {
+    if (next !== universe) track('universe_changed', { from: universe, to: next, via })
     setUniverse(next)
     setZoomedSectorName(null)
   }
@@ -124,25 +146,34 @@ export function App() {
     if (!snapshot) return
     const located = locateStock(snapshot, ticker, universe)
     if (!located) return
-    setUniverse(located.universe)
-    setZoomedSectorName(null)
+    switchUniverse(located.universe, 'search')
     setFocusRequest({ ticker, id: Date.now() })
+  }
+
+  function shortcut(key: string, action: () => void) {
+    return () => {
+      track('shortcut_used', { key })
+      action()
+    }
   }
 
   useKeyboardShortcuts(
     {
-      onEscape: () => {
+      onEscape: shortcut('escape', () => {
         if (selectedTicker) setSelectedTicker(null)
         else if (helpOpen) setHelpOpen(false)
-        else if (zoomedSectorName) setZoomedSectorName(null)
+        else if (zoomedSectorName) zoomSector(null)
         else heatmapRef.current?.reset()
+      }),
+      onZoomIn: shortcut('zoom_in', () => heatmapRef.current?.zoomIn()),
+      onZoomOut: shortcut('zoom_out', () => heatmapRef.current?.zoomOut()),
+      onReset: shortcut('reset_zoom', () => heatmapRef.current?.reset()),
+      onPan: (direction) => {
+        track('shortcut_used', { key: 'pan' })
+        heatmapRef.current?.pan(direction)
       },
-      onZoomIn: () => heatmapRef.current?.zoomIn(),
-      onZoomOut: () => heatmapRef.current?.zoomOut(),
-      onReset: () => heatmapRef.current?.reset(),
-      onPan: (direction) => heatmapRef.current?.pan(direction),
-      onSearch: () => searchRef.current?.focus(),
-      onToggleHelp: toggleHelp,
+      onSearch: shortcut('search', () => searchRef.current?.focus()),
+      onToggleHelp: shortcut('help', toggleHelp),
     },
     selection === null,
   )
@@ -154,7 +185,7 @@ export function App() {
           <Breadcrumb universe={universe} zoomedSector={zoomedSector} compact onZoomOut={() => setZoomedSectorName(null)} />
           {snapshot && <ScopeChange stocks={scopeStocks} period={effectivePeriod} universe={universe} compact />}
           <div className="ml-auto shrink-0">
-            <SegmentedControl label="Período" options={periodOptions} value={effectivePeriod} onChange={setPeriod} size="small" />
+            <SegmentedControl label="Período" options={periodOptions} value={effectivePeriod} onChange={changePeriod} size="small" />
           </div>
         </header>
       ) : (
@@ -168,8 +199,8 @@ export function App() {
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
             <StockSearch options={searchOptions} period={effectivePeriod} inputRef={searchRef} onSearch={searchStock} />
-            <SegmentedControl label="Ações no mapa" options={UNIVERSE_OPTIONS} value={universe} onChange={changeUniverse} />
-            <SegmentedControl label="Período" options={periodOptions} value={effectivePeriod} onChange={setPeriod} />
+            <SegmentedControl label="Ações no mapa" options={UNIVERSE_OPTIONS} value={universe} onChange={(next) => switchUniverse(next, 'toggle')} />
+            <SegmentedControl label="Período" options={periodOptions} value={effectivePeriod} onChange={changePeriod} />
             <Legend period={effectivePeriod} />
             {snapshot && (
               <span className="tabular-nums">
@@ -196,7 +227,7 @@ export function App() {
             compact={compact}
             helpOpen={helpOpen}
             onToggleHelp={toggleHelp}
-            onZoomSector={setZoomedSectorName}
+            onZoomSector={zoomSector}
             onSelectStock={setSelectedTicker}
           />
         ) : (
