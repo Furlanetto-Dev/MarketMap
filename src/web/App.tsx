@@ -12,6 +12,7 @@ import { StockSearch } from './StockSearch'
 import { useHeatmap } from './useHeatmap'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { usePersistentState } from './usePersistentState'
+import { useCompactLayout } from './useCompactLayout'
 import { useVisitRegistration } from './useVisitRegistration'
 
 const StockPanel = lazy(() => import('./StockPanel').then((module) => ({ default: module.StockPanel })))
@@ -33,12 +34,12 @@ function Legend({ period }: { period: Period }) {
   )
 }
 
-function ScopeChange({ stocks, period, universe }: { stocks: HeatmapStock[]; period: Period; universe: Universe }) {
+function ScopeChange({ stocks, period, universe, compact }: { stocks: HeatmapStock[]; period: Period; universe: Universe; compact: boolean }) {
   const change = weightedChangePercent(stocks, period)
   if (change === null) return null
   return (
     <span
-      className="rounded px-1.5 py-0.5 text-sm font-semibold tabular-nums text-white"
+      className={`shrink-0 rounded font-semibold tabular-nums text-white ${compact ? 'px-1 py-px text-xs' : 'px-1.5 py-0.5 text-sm'}`}
       style={{ backgroundColor: colorForChange(change, period) }}
       title={`Média da variação ponderada pelo ${universe === 'ibov' ? 'peso no índice' : 'valor de mercado'}`}
     >
@@ -47,13 +48,14 @@ function ScopeChange({ stocks, period, universe }: { stocks: HeatmapStock[]; per
   )
 }
 
-type BreadcrumbProps = { universe: Universe; zoomedSector: HeatmapSector | null; onZoomOut: () => void }
+type BreadcrumbProps = { universe: Universe; zoomedSector: HeatmapSector | null; compact: boolean; onZoomOut: () => void }
 
-function Breadcrumb({ universe, zoomedSector, onZoomOut }: BreadcrumbProps) {
+function Breadcrumb({ universe, zoomedSector, compact, onZoomOut }: BreadcrumbProps) {
   const root = UNIVERSE_LABELS[universe]
-  if (!zoomedSector) return <h1 className="text-lg font-semibold tracking-tight">{root}</h1>
+  const textSize = compact ? 'text-sm' : 'text-lg'
+  if (!zoomedSector) return <h1 className={`shrink-0 font-semibold tracking-tight ${textSize}`}>{root}</h1>
   return (
-    <nav aria-label="Navegação do mapa" className="flex min-w-0 items-center gap-1.5 text-lg font-semibold tracking-tight">
+    <nav aria-label="Navegação do mapa" className={`flex min-w-0 items-center gap-1.5 font-semibold tracking-tight ${textSize}`}>
       <button type="button" className="text-ink-muted hover:text-ink" onClick={onZoomOut} title="Voltar para todos os setores (Esc)">
         {root}
       </button>
@@ -82,6 +84,7 @@ function searchOptionsOf(snapshot: HeatmapSnapshot | null, period: Period): Sear
 
 export function App() {
   useVisitRegistration()
+  const compact = useCompactLayout()
   const { snapshot, error } = useHeatmap()
   const [period, setPeriod] = usePersistentState<Period>('hypeinvest:period', '1d', isPeriod)
   const [universe, setUniverse] = usePersistentState<Universe>('hypeinvest:universe', 'b3', isUniverse)
@@ -145,27 +148,37 @@ export function App() {
   )
 
   return (
-    <div className="flex h-full flex-col gap-2 p-2 sm:p-3">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Breadcrumb universe={universe} zoomedSector={zoomedSector} onZoomOut={() => setZoomedSectorName(null)} />
-          {snapshot && <ScopeChange stocks={scopeStocks} period={effectivePeriod} universe={universe} />}
-          <span className="hidden text-xs text-ink-muted xl:inline">
-            {PERIOD_DESCRIPTIONS[effectivePeriod]} · {UNIVERSE_SIZE_DESCRIPTIONS[universe]} · role para dar zoom
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
-          <StockSearch options={searchOptions} period={effectivePeriod} inputRef={searchRef} onSearch={searchStock} />
-          <SegmentedControl label="Ações no mapa" options={UNIVERSE_OPTIONS} value={universe} onChange={changeUniverse} />
-          <SegmentedControl label="Período" options={periodOptions} value={effectivePeriod} onChange={setPeriod} />
-          <Legend period={effectivePeriod} />
-          {snapshot && (
-            <span className="tabular-nums">
-              {snapshot.source === 'fake' ? 'Dados simulados · ' : ''}Atualizado às {formatTime(snapshot.fetchedAt)}
+    <div className={`flex h-full flex-col ${compact ? 'gap-1 p-1' : 'gap-2 p-2 sm:p-3'}`}>
+      {compact ? (
+        <header className="flex items-center gap-1.5 px-0.5">
+          <Breadcrumb universe={universe} zoomedSector={zoomedSector} compact onZoomOut={() => setZoomedSectorName(null)} />
+          {snapshot && <ScopeChange stocks={scopeStocks} period={effectivePeriod} universe={universe} compact />}
+          <div className="ml-auto shrink-0">
+            <SegmentedControl label="Período" options={periodOptions} value={effectivePeriod} onChange={setPeriod} size="small" />
+          </div>
+        </header>
+      ) : (
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Breadcrumb universe={universe} zoomedSector={zoomedSector} compact={false} onZoomOut={() => setZoomedSectorName(null)} />
+            {snapshot && <ScopeChange stocks={scopeStocks} period={effectivePeriod} universe={universe} compact={false} />}
+            <span className="hidden text-xs text-ink-muted xl:inline">
+              {PERIOD_DESCRIPTIONS[effectivePeriod]} · {UNIVERSE_SIZE_DESCRIPTIONS[universe]} · role para dar zoom
             </span>
-          )}
-        </div>
-      </header>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
+            <StockSearch options={searchOptions} period={effectivePeriod} inputRef={searchRef} onSearch={searchStock} />
+            <SegmentedControl label="Ações no mapa" options={UNIVERSE_OPTIONS} value={universe} onChange={changeUniverse} />
+            <SegmentedControl label="Período" options={periodOptions} value={effectivePeriod} onChange={setPeriod} />
+            <Legend period={effectivePeriod} />
+            {snapshot && (
+              <span className="tabular-nums">
+                {snapshot.source === 'fake' ? 'Dados simulados · ' : ''}Atualizado às {formatTime(snapshot.fetchedAt)}
+              </span>
+            )}
+          </div>
+        </header>
+      )}
       {snapshot && error && (
         <p className="px-1 text-xs text-amber-400">
           Não deu para atualizar ({error}). Mostrando os dados das {formatTime(snapshot.fetchedAt)}.
@@ -180,6 +193,7 @@ export function App() {
             period={effectivePeriod}
             zoomedSector={zoomedSector?.name ?? null}
             focusRequest={focusRequest}
+            compact={compact}
             helpOpen={helpOpen}
             onToggleHelp={toggleHelp}
             onZoomSector={setZoomedSectorName}

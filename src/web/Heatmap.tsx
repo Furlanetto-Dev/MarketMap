@@ -47,6 +47,7 @@ type HeatmapProps = {
   period: Period
   zoomedSector: string | null
   focusRequest: FocusRequest | null
+  compact: boolean
   helpOpen: boolean
   onToggleHelp: () => void
   onZoomSector: (sector: string | null) => void
@@ -264,6 +265,7 @@ export function Heatmap({
   period,
   zoomedSector,
   focusRequest,
+  compact,
   helpOpen,
   onToggleHelp,
   onZoomSector,
@@ -366,18 +368,20 @@ export function Heatmap({
           {tiles}
         </div>
       </div>
-      {zoomedIn && baseLayout && <Minimap baseLayout={baseLayout} size={size} view={view} period={period} onCenterOn={centerOn} />}
-      {helpOpen && <ShortcutHelp />}
-      <ZoomControls
-        scale={view.scale}
-        canZoomIn={canZoomIn}
-        canZoomOut={canZoomOut}
-        helpOpen={helpOpen}
-        onZoomIn={() => zoomBy(ZOOM_STEP)}
-        onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
-        onReset={reset}
-        onToggleHelp={onToggleHelp}
-      />
+      {!compact && zoomedIn && baseLayout && <Minimap baseLayout={baseLayout} size={size} view={view} period={period} onCenterOn={centerOn} />}
+      {!compact && helpOpen && <ShortcutHelp />}
+      {!compact && (
+        <ZoomControls
+          scale={view.scale}
+          canZoomIn={canZoomIn}
+          canZoomOut={canZoomOut}
+          helpOpen={helpOpen}
+          onZoomIn={() => zoomBy(ZOOM_STEP)}
+          onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
+          onReset={reset}
+          onToggleHelp={onToggleHelp}
+        />
+      )}
       {hover && hoveredLeaf?.data.stock && (
         <StockTooltip stock={hoveredLeaf.data.stock} sectorName={hoveredLeaf.parent?.data.sector?.name ?? ''} period={period} hover={hover} />
       )}
