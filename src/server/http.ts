@@ -45,11 +45,11 @@ export async function requestProvider(
   fetcher: Fetcher,
   providerLabel: string,
   url: string,
-  options: { headers?: Record<string, string>; timeoutMs: number },
+  options: { headers?: Record<string, string>; timeoutMs: number; method?: 'GET' | 'POST'; body?: BodyInit },
 ): Promise<Response> {
   let response: Response
   try {
-    response = await fetcher(url, { headers: options.headers, signal: AbortSignal.timeout(options.timeoutMs) })
+    response = await fetcher(url, { method: options.method, headers: options.headers, body: options.body, signal: AbortSignal.timeout(options.timeoutMs) })
   } catch (error) {
     throw new ProviderRequestError(null, `${providerLabel}: falha de rede (${messageOf(error)})`)
   }
