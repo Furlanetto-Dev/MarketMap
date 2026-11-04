@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 import type { Period } from '../shared/heatmap'
+import { track } from './analytics'
 import { colorForChange } from './colors'
 import { formatChange } from './format'
 import { matchTicker, searchMatches } from './stock-search-match'
@@ -38,14 +39,20 @@ export function StockSearch({ options, period, inputRef, onSearch }: StockSearch
     inputRef.current?.blur()
   }
 
-  function pick(ticker: string) {
+  function reportSearch(ticker: string, method: 'enter' | 'click') {
+    track('search_submitted', { query: query.trim(), suggestions: suggestions.length, ticker, method })
+  }
+
+  function pick(ticker: string, method: 'enter' | 'click') {
+    reportSearch(ticker, method)
     onSearch(ticker)
     close()
   }
 
   function submit() {
     const ticker = highlighted?.ticker ?? matchTicker(options, query)
-    if (ticker) pick(ticker)
+    if (!ticker && query.trim() !== '') reportSearch('', 'enter')
+    if (ticker) pick(ticker, 'enter')
     else setNotFound(query.trim() !== '')
   }
 
@@ -119,7 +126,7 @@ export function StockSearch({ options, period, inputRef, onSearch }: StockSearch
               onMouseEnter={() => setActiveIndex(index)}
               onMouseDown={(event) => {
                 event.preventDefault()
-                pick(option.ticker)
+                pick(option.ticker, 'click')
               }}
             >
               <span className="w-14 shrink-0 font-semibold text-ink">{option.ticker}</span>

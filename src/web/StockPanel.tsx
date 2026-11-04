@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { HISTORY_RANGES, changeFor } from '../shared/heatmap'
 import type { HeatmapStock, HistoryPoint, HistoryRange, Period } from '../shared/heatmap'
+import { track } from './analytics'
 import { FALLING_COLOR, RISING_COLOR, colorForChange } from './colors'
 import { formatAxisDate, formatChange, formatDate, formatMarketCap, formatPrice, formatWeight } from './format'
 import { PERIOD_LABELS } from './periods'
@@ -143,6 +144,16 @@ function HistoryBody({ ticker, range, historyAvailable }: { ticker: string; rang
 
 export function StockPanel({ stock, sectorName, period, historyAvailable, onClose }: StockPanelProps) {
   const [range, setRange] = useState<HistoryRange>(() => initialRange(period))
+
+  useEffect(() => {
+    const openedAt = performance.now()
+    return () => track('stock_panel_closed', { ticker: stock.ticker, seconds: Math.round((performance.now() - openedAt) / 1000) })
+  }, [stock.ticker])
+
+  function changeRange(next: HistoryRange) {
+    track('history_range_changed', { ticker: stock.ticker, from: range, to: next })
+    setRange(next)
+  }
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -194,7 +205,7 @@ export function StockPanel({ stock, sectorName, period, historyAvailable, onClos
           <ChangeBadge label="Hoje" change={changeFor(stock, '1d')} period="1d" />
         </div>
 
-        <SegmentedControl label="Período do gráfico" options={RANGE_OPTIONS} value={range} onChange={setRange} tone="surface" />
+        <SegmentedControl label="Período do gráfico" options={RANGE_OPTIONS} value={range} onChange={changeRange} tone="surface" />
         <HistoryBody ticker={stock.ticker} range={range} historyAvailable={historyAvailable} />
       </section>
     </div>
