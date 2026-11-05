@@ -1,0 +1,186 @@
+import { describe, expect, test } from 'bun:test'
+import { createApp } from './app'
+import type { HeatmapService } from './heatmap-service'
+import type { Fetcher } from './http'
+import { createMarkets } from './markets'
+import { closesFromHistory } from './nasdaq-history'
+import { scanRequestFor, sectorsFromScan } from './tradingview'
+import { createUsMarket } from './us-market'
+import type { UpstreamReport } from './us-market'
+
+const SCAN_COLUMNS = 13
+
+function scanRow(name: string, description: string, overrides: Partial<Record<number, unknown>> = {}) {
+  const values: unknown[] = [name, description, 100, 1.5, 1_000_000_000, 'Electronic Technology', 4, 20, 30, 900, name.toLowerCase(), 1_000, ['common']]
+  for (const [index, value] of Object.entries(overrides)) values[Number(index)] = value
+  expect(values).toHaveLength(SCAN_COLUMNS)
+  return { s: `NASDAQ:${name}`, d: values }
+}
+
+const SCAN = {
+  totalCount: 6,
+  data: [
+    scanRow('GOOGL', 'Alphabet Inc. Class A', { 2: 300, 4: 3_000_000_000_000, 11: 50_000_000 }),
+    scanRow('GOOG', 'Alphabet Inc. Class C', { 2: 301, 4: 3_000_000_000_000, 11: 20_000_000 }),
+    scanRow('JPM', 'JPMorgan Chase & Co.', { 4: 700_000_000_000, 5: 'Finance', 3: -2 }),
+    scanRow('NOCAP', 'No Market Cap Inc.', { 4: null }),
+    scanRow('PFD', 'Preferred Shares Corp', { 12: ['preferred'] }),
+    scanRow('NEWCO', 'Newco Inc.', { 7: null, 9: null, 10: null }),
+  ],
+}
+
+const NASDAQ_HISTORY = {
+  data: {
+    tradesTable: {
+      rows: [
+        { date: '11/04/2026', close: '$1,200.50' },
+        { date: '11/03/2026', close: '$1,100.00' },
+        { date: '10/01/2026', close: '$1,000.00' },
+        { date: '09/30/2026', close: 'N/A' },
+      ],
+    },
+  },
+}
+
+function fakeUpstream() {
+  const calls = { scans: [] as unknown[], histories: [] as string[] }
+  let failing = false
+  const fetch: Fetcher = async (url, init) => {
+    if (failing) return new Response('blocked', { status: 403 })
+    if (url.startsWith('https://scanner.tradingview.com/')) {
+      calls.scans.push(JSON.parse(String(init?.body)))
+      return Response.json(SCAN)
+    }
+    calls.histories.push(url)
+    return Response.json(NASDAQ_HISTORY)
+  }
+  return { fetch, calls, fail: () => (failing = true) }
+}
+
+describe('sectorsFromScan', () => {
+  const sectors = sectorsFromScan(SCAN)
+  const stocks = sectors.flatMap((sector) => sector.stocks)
+
+  test('groups by translated sector, sized by market cap', () => {
+    expect(sectors.map((sector) => sector.name)).toEqual(['Tecnologia eletrônica', 'Financeiro'])
+    expect(stocks.find((stock) => stock.ticker === 'JPM')).toMatchObject({ size: 700_000_000_000, marketCap: 700_000_000_000, indexWeight: null })
+  })
+
+  test('keeps only the most traded share class of each company', () => {
+    expect(stocks.filter((stock) => stock.name.startsWith('Alphabet')).map((stock) => stock.ticker)).toEqual(['GOOGL'])
+  })
+
+  test('skips stocks without market cap and preferred shares', () => {
+    expect(stocks.map((stock) => stock.ticker).sort()).toEqual(['GOOGL', 'JPM', 'NEWCO'])
+  })
+
+  test('maps every period and the logo, leaving out missing ones', () => {
+    const googl = stocks.find((stock) => stock.ticker === 'GOOGL')
+    expect(googl?.changes).toEqual({
+      '1d': { percent: 1.5, baseDate: null },
+      '30d': { percent: 4, baseDate: null },
+      ytd: { percent: 20, baseDate: null },
+      '1y': { percent: 30, baseDate: null },
+      all: { percent: 900, baseDate: null },
+    })
+    expect(googl?.logoUrl).toBe('https://s3-symbol-logo.tradingview.com/googl.svg')
+    const newco = stocks.find((stock) => stock.ticker === 'NEWCO')
+    expect(Object.keys(newco?.changes ?? {})).toEqual(['1d', '30d', '1y'])
+    expect(newco?.logoUrl).toBeNull()
+  })
+
+  test('asks for the index members, or every listed primary stock for all US companies', () => {
+    expect(scanRequestFor('sp500')).toMatchObject({ symbols: { symbolset: ['SYML:SP;SPX'] } })
+    expect(scanRequestFor('us-all')).toMatchObject({ filter: expect.arrayContaining([{ left: 'is_primary', operation: 'equal', right: true }]) })
+  })
+})
+
+describe('closesFromHistory', () => {
+  test('parses dollar prices into ascending ISO dates, dropping unreadable rows', () => {
+    expect(closesFromHistory(NASDAQ_HISTORY)).toEqual([
+      { date: '2026-10-01', close: 1000 },
+      { date: '2026-11-03', close: 1100 },
+      { date: '2026-11-04', close: 1200.5 },
+    ])
+  })
+
+  test('reports the provider message when the symbol is unknown', () => {
+    expect(() => closesFromHistory({ data: null, status: { bCodeMessage: [{ errorMessage: 'Symbol not exists' }] } })).toThrow('Nasdaq: Symbol not exists')
+  })
+})
+
+describe('createUsMarket', () => {
+  test('caches each index separately inside the session TTL', async () => {
+    let nowMs = Date.parse('2026-11-05T16:00:00Z')
+    const upstream = fakeUpstream()
+    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date(nowMs), isTradingWindow: () => true })
+    await market.snapshot('sp500')
+    await market.snapshot('sp500')
+    await market.snapshot('nasdaq100')
+    expect(upstream.calls.scans).toHaveLength(2)
+    nowMs += 60_000
+    const refreshed = await market.snapshot('sp500')
+    expect(upstream.calls.scans).toHaveLength(3)
+    expect(refreshed).toMatchObject({ universe: 'sp500', source: 'tradingview', currency: 'USD', historyAvailable: true })
+  })
+
+  test('keeps the last snapshot when TradingView refuses a refresh', async () => {
+    let nowMs = Date.parse('2026-11-05T16:00:00Z')
+    const upstream = fakeUpstream()
+    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date(nowMs), isTradingWindow: () => true })
+    const first = await market.snapshot('sp500')
+    upstream.fail()
+    nowMs += 120_000
+    expect(await market.snapshot('sp500')).toBe(first)
+  })
+
+  test('builds history from cached daily closes plus the live price', async () => {
+    const upstream = fakeUpstream()
+    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date('2026-11-05T16:00:00Z'), isTradingWindow: () => true })
+    const history = await market.history('sp500', 'JPM', '30d')
+    expect(history?.points).toEqual([
+      { date: '2026-10-01', close: 1000 },
+      { date: '2026-11-03', close: 1100 },
+      { date: '2026-11-04', close: 1200.5 },
+      { date: '2026-11-05', close: 100 },
+    ])
+    expect(history).toMatchObject({ low: 100, high: 1200.5 })
+    await market.history('sp500', 'JPM', 'all')
+    expect(upstream.calls.histories).toHaveLength(1)
+    expect(await market.history('sp500', 'AAPL', '30d')).toBeNull()
+  })
+
+  test('reports every upstream call with its timing and size', async () => {
+    const reports: UpstreamReport[] = []
+    const upstream = fakeUpstream()
+    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date('2026-11-05T16:00:00Z'), onUpstream: (report) => reports.push(report) })
+    await market.history('dj-industrial', 'JPM', '1y')
+    expect(reports.map(({ provider, universe, ticker, rows, error }) => ({ provider, universe, ticker, rows, error }))).toEqual([
+      { provider: 'tradingview', universe: 'dj-industrial', ticker: null, rows: 3, error: null },
+      { provider: 'nasdaq', universe: 'dj-industrial', ticker: 'JPM', rows: 3, error: null },
+    ])
+  })
+})
+
+describe('GET /api/heatmap', () => {
+  const unusedB3: HeatmapService = { snapshot: () => Promise.reject(new Error('B3 não usada')) }
+
+  function appWithUs() {
+    const us = createUsMarket({ fetch: fakeUpstream().fetch, now: () => new Date('2026-11-05T16:00:00Z') })
+    return createApp({ markets: createMarkets({ b3: unusedB3, b3History: null, us }) })
+  }
+
+  test('serves the requested US index', async () => {
+    const response = await appWithUs().request('/api/heatmap?universe=nasdaq100')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ universe: 'nasdaq100', currency: 'USD' })
+  })
+
+  test('rejects an unknown source', async () => {
+    expect((await appWithUs().request('/api/heatmap?universe=lua')).status).toBe(400)
+  })
+
+  test('answers 404 for a stock outside the chosen index', async () => {
+    expect((await appWithUs().request('/api/history/AAPL?range=30d&universe=sp500')).status).toBe(404)
+  })
+})

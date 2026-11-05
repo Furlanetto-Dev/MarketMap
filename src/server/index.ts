@@ -1,6 +1,7 @@
 import { createAnalytics, disabledAnalytics } from './analytics/analytics'
 import { createClickHouse } from './analytics/clickhouse'
 import { bundledMigrations, migrateAnalytics } from './analytics/migrate'
+import { upstreamEventRow } from './analytics/upstream'
 import { createApp } from './app'
 import { startCloseRecorder } from './close-recorder'
 import { config } from './config'
@@ -11,6 +12,8 @@ import { createFakeMarketSource } from './fake-market'
 import { createHeatmapService } from './heatmap-service'
 import { messageOf } from './http'
 import { createLiveMarketSource } from './market'
+import { createMarkets } from './markets'
+import { createUsMarket } from './us-market'
 
 const database = config.databaseUrl ? connectDatabase(config.databaseUrl) : null
 const history = database ? createPostgresHistory(database.db) : null
@@ -33,9 +36,10 @@ const heatmap = config.fakeQuotes
 
 if (history && !config.fakeQuotes) startCloseRecorder({ source: liveSource, writer: history })
 
+const us = createUsMarket({ onUpstream: (report) => analytics.recordEvents([upstreamEventRow(report, new Date())]) })
+
 const app = createApp({
-  heatmap,
-  history,
+  markets: createMarkets({ b3: heatmap, b3History: history, us }),
   visitors,
   discord: config.discord ? { credentials: config.discord } : null,
   analytics,

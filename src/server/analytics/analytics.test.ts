@@ -23,7 +23,7 @@ function recordingAnalytics() {
   return { analytics, requests, events }
 }
 
-const unusedHeatmap = { snapshot: async () => Promise.reject(new Error('não usado')) }
+const unusedMarkets = { heatmap: async () => Promise.reject(new Error('não usado')), history: async () => Promise.reject(new Error('não usado')) }
 
 function batch(overrides: Partial<EventBatch> = {}): EventBatch {
   return {
@@ -40,8 +40,7 @@ function batch(overrides: Partial<EventBatch> = {}): EventBatch {
 
 function appWith(analytics: Analytics, extra: { discordFetch?: Fetcher } = {}) {
   return createApp({
-    heatmap: unusedHeatmap,
-    history: null,
+    markets: unusedMarkets,
     analytics,
     trustedProxyHops: 1,
     now: () => NOW,

@@ -1,4 +1,5 @@
 import type { HistoryRange } from '../shared/heatmap'
+import type { Currency } from '../shared/universes'
 
 const B3_TIME_ZONE = 'America/Sao_Paulo'
 
@@ -12,11 +13,18 @@ const largeChangeFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits
 
 const LARGE_CHANGE_PERCENT = 1000
 
-const priceFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const priceFormats: Record<Currency, Intl.NumberFormat> = {
+  BRL: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }),
+  USD: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }),
+}
 
 const weightFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const marketCapFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 })
+function compactCurrencyFormat(currency: Currency): Intl.NumberFormat {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 })
+}
+
+const marketCapFormats: Record<Currency, Intl.NumberFormat> = { BRL: compactCurrencyFormat('BRL'), USD: compactCurrencyFormat('USD') }
 
 const timeFormat = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
@@ -44,16 +52,16 @@ export function formatChange(changePercent: number | null): string {
   return `${format.format(changePercent)}%`
 }
 
-export function formatPrice(price: number): string {
-  return priceFormat.format(price)
+export function formatPrice(price: number, currency: Currency): string {
+  return priceFormats[currency].format(price)
 }
 
 export function formatWeight(weight: number): string {
   return `${weightFormat.format(weight)}%`
 }
 
-export function formatMarketCap(marketCap: number): string {
-  return marketCapFormat.format(marketCap)
+export function formatMarketCap(marketCap: number, currency: Currency): string {
+  return marketCapFormats[currency].format(marketCap)
 }
 
 export function formatTime(isoInstant: string): string {

@@ -1,4 +1,6 @@
-export type QuoteSourceId = 'brapi' | 'fake'
+import type { Currency, Universe } from './universes'
+
+export type QuoteSourceId = 'brapi' | 'fake' | 'tradingview'
 
 export const PERIODS = ['1d', '30d', 'ytd', '1y', 'all'] as const
 
@@ -7,10 +9,6 @@ export type Period = (typeof PERIODS)[number]
 export const HISTORY_RANGES = ['30d', 'ytd', '1y', 'all'] as const
 
 export type HistoryRange = (typeof HISTORY_RANGES)[number]
-
-export const UNIVERSES = ['ibov', 'b3'] as const
-
-export type Universe = (typeof UNIVERSES)[number]
 
 export type PeriodChange = {
   percent: number
@@ -34,10 +32,12 @@ export type HeatmapSector = {
 }
 
 export type HeatmapSnapshot = {
+  universe: Universe
   source: QuoteSourceId
+  currency: Currency
   fetchedAt: string
   historyAvailable: boolean
-  universes: Record<Universe, HeatmapSector[]>
+  sectors: HeatmapSector[]
 }
 
 export type HistoryPoint = {
@@ -65,10 +65,6 @@ export function isPeriod(value: string): value is Period {
   return isOneOf(PERIODS, value)
 }
 
-export function isUniverse(value: string): value is Universe {
-  return isOneOf(UNIVERSES, value)
-}
-
 export function changeFor(stock: HeatmapStock, period: Period): number | null {
   return stock.changes[period]?.percent ?? null
 }
@@ -89,15 +85,12 @@ export function weightedChangePercent(stocks: HeatmapStock[], period: Period): n
   return size > 0 ? weightedSum / size : null
 }
 
-export type LocatedStock = { stock: HeatmapStock; sectorName: string; universe: Universe }
+export type LocatedStock = { stock: HeatmapStock; sectorName: string }
 
-export function locateStock(snapshot: HeatmapSnapshot, ticker: string, preferred: Universe = 'ibov'): LocatedStock | null {
-  const searchOrder = [preferred, ...UNIVERSES.filter((universe) => universe !== preferred)]
-  for (const universe of searchOrder) {
-    for (const sector of snapshot.universes[universe]) {
-      const stock = sector.stocks.find((candidate) => candidate.ticker === ticker)
-      if (stock) return { stock, sectorName: sector.name, universe }
-    }
+export function locateStock(sectors: HeatmapSector[], ticker: string): LocatedStock | null {
+  for (const sector of sectors) {
+    const stock = sector.stocks.find((candidate) => candidate.ticker === ticker)
+    if (stock) return { stock, sectorName: sector.name }
   }
   return null
 }

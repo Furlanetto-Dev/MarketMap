@@ -1,6 +1,6 @@
-import type { HeatmapSnapshot } from '../shared/heatmap'
 import { brazilMarketDateOf } from './dates'
 import { buildHeatmap, heatmapTickers } from './heatmap'
+import type { B3Snapshot } from './heatmap'
 import { messageOf } from './http'
 import type { IndexMember, MarketSource, Quote } from './market'
 import { isWithinTradingWindow } from './market-hours'
@@ -16,7 +16,7 @@ const PERIOD_BASES_TTL_MS = 15 * 60_000
 type Timed<T> = { value: T; at: number }
 
 export type HeatmapService = {
-  snapshot(): Promise<HeatmapSnapshot>
+  snapshot(): Promise<B3Snapshot>
 }
 
 export type HeatmapServiceOptions = {
@@ -56,9 +56,9 @@ export function createHeatmapService({
   isTradingWindow = isWithinTradingWindow,
 }: HeatmapServiceOptions): HeatmapService {
   let members: Timed<IndexMember[]> | null = null
-  let latest: Timed<HeatmapSnapshot> | null = null
+  let latest: Timed<B3Snapshot> | null = null
   let lastFailureAt: number | null = null
-  let inFlight: Promise<HeatmapSnapshot> | null = null
+  let inFlight: Promise<B3Snapshot> | null = null
   const basesOn = history ? createPeriodBasesCache(history) : null
 
   async function periodBases(instant: Date, indexMembers: IndexMember[], quotes: Map<string, Quote>): Promise<Map<string, RangeBases> | null> {
@@ -83,7 +83,7 @@ export function createHeatmapService({
     }
   }
 
-  async function refresh(instant: Date): Promise<HeatmapSnapshot> {
+  async function refresh(instant: Date): Promise<B3Snapshot> {
     const [indexMembers, quotes] = await Promise.all([currentMembers(instant), source.fetchQuotes()])
     const bases = await periodBases(instant, indexMembers, quotes)
     const snapshot = buildHeatmap({
@@ -99,7 +99,7 @@ export function createHeatmapService({
     return snapshot
   }
 
-  function refreshOnce(instant: Date): Promise<HeatmapSnapshot> {
+  function refreshOnce(instant: Date): Promise<B3Snapshot> {
     inFlight ??= refresh(instant).finally(() => {
       inFlight = null
     })

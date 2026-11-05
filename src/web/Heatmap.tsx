@@ -1,7 +1,9 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, Ref } from 'react'
 import { changeFor, weightedChangePercent } from '../shared/heatmap'
-import type { HeatmapSnapshot, HeatmapStock, Period, Universe } from '../shared/heatmap'
+import type { HeatmapSnapshot, HeatmapStock, Period } from '../shared/heatmap'
+import { universeInfo } from '../shared/universes'
+import type { Currency } from '../shared/universes'
 import { setAnalyticsContext, track } from './analytics'
 import { colorForChange } from './colors'
 import { formatChange, formatDate, formatMarketCap, formatPrice, formatWeight } from './format'
@@ -12,7 +14,7 @@ import { hasRoomForSectorHeader, layoutHeatmap, rectStyle } from './treemap-layo
 import type { LaidOutNode } from './treemap-layout'
 import { useElementSize } from './useElementSize'
 import { useWheelZoom } from './useWheelZoom'
-import type { Point } from './zoom'
+import type { Point, View } from './zoom'
 
 const MIN_LABEL_FONT_PX = 9
 const MAX_LABEL_FONT_PX = 26
@@ -28,8 +30,8 @@ const SPOTLIGHT_MS = 2_800
 const HOVER_INTEREST_MS = 700
 const ZOOM_SETTLE_MS = 1_200
 const REPORTED_SCALE_DECIMALS = 100
-
-const MAX_SCALE: Record<Universe, number> = { ibov: 12, b3: 64 }
+const MIN_RENDERED_TILE_PX = 0.5
+const OFFSCREEN_MARGIN_PX = 160
 
 export type FocusRequest = { ticker: string; id: number }
 
@@ -47,7 +49,6 @@ type Spotlight = { ticker: string; id: number }
 
 type HeatmapProps = {
   snapshot: HeatmapSnapshot
-  universe: Universe
   period: Period
   zoomedSector: string | null
   focusRequest: FocusRequest | null
@@ -66,6 +67,16 @@ function labelFontSize(width: number, height: number, maxFontPx: number): number
 function maxLabelFontPx(scale: number, sectorZoomed: boolean): number {
   if (sectorZoomed) return MAX_ZOOMED_LABEL_FONT_PX
   return Math.min(MAX_ZOOMED_LABEL_FONT_PX, MAX_LABEL_FONT_PX * Math.sqrt(scale))
+}
+
+function isWorthRendering(node: LaidOutNode, view: View, viewport: { width: number; height: number }): boolean {
+  if (node.x1 - node.x0 < MIN_RENDERED_TILE_PX || node.y1 - node.y0 < MIN_RENDERED_TILE_PX) return false
+  return (
+    node.x1 >= view.offsetX - OFFSCREEN_MARGIN_PX &&
+    node.x0 <= view.offsetX + viewport.width + OFFSCREEN_MARGIN_PX &&
+    node.y1 >= view.offsetY - OFFSCREEN_MARGIN_PX &&
+    node.y0 <= view.offsetY + viewport.height + OFFSCREEN_MARGIN_PX
+  )
 }
 
 function isKeyboardActivation(event: ReactMouseEvent): boolean {
@@ -172,7 +183,9 @@ function changeCaption(stock: HeatmapStock, period: Period): string {
   return baseDate ? `desde ${formatDate(baseDate)}` : PERIOD_DESCRIPTIONS[period]
 }
 
-function StockTooltip({ stock, sectorName, period, hover }: { stock: HeatmapStock; sectorName: string; period: Period; hover: Hover }) {
+type StockTooltipProps = { stock: HeatmapStock; sectorName: string; period: Period; currency: Currency; hover: Hover }
+
+function StockTooltip({ stock, sectorName, period, currency, hover }: StockTooltipProps) {
   const change = changeFor(stock, period)
   return (
     <div
@@ -197,7 +210,7 @@ function StockTooltip({ stock, sectorName, period, hover }: { stock: HeatmapStoc
       </div>
       <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 tabular-nums">
         <dt className="text-ink-muted">Preço</dt>
-        <dd className="text-right">{formatPrice(stock.price)}</dd>
+        <dd className="text-right">{formatPrice(stock.price, currency)}</dd>
         <dt className="text-ink-muted">Variação</dt>
         <dd className="text-right">
           <span className="rounded px-1.5 py-px font-semibold text-white" style={{ backgroundColor: colorForChange(change, period) }}>
@@ -214,7 +227,7 @@ function StockTooltip({ stock, sectorName, period, hover }: { stock: HeatmapStoc
         {stock.marketCap !== null && (
           <>
             <dt className="text-ink-muted">Valor de mercado</dt>
-            <dd className="text-right">{formatMarketCap(stock.marketCap)}</dd>
+            <dd className="text-right">{formatMarketCap(stock.marketCap, currency)}</dd>
           </>
         )}
         <dt className="text-ink-muted">Setor</dt>
@@ -268,7 +281,6 @@ function ZoomControls({ scale, canZoomIn, canZoomOut, helpOpen, onZoomIn, onZoom
 
 export function Heatmap({
   snapshot,
-  universe,
   period,
   zoomedSector,
   focusRequest,
@@ -284,14 +296,14 @@ export function Heatmap({
   const [spotlight, setSpotlight] = useState<Spotlight | null>(null)
   const handledFocusRef = useRef<number | null>(null)
   const { view, zoomBy, moveCameraBy, reset, centerOn, focusOn, isZoomed, wasDragged, lastInput, canZoomIn, canZoomOut } = useWheelZoom(containerRef, size, {
-    maxScale: MAX_SCALE[universe],
-    resetKey: `${universe}|${zoomedSector ?? ''}`,
+    maxScale: universeInfo(snapshot.universe).maxZoom,
+    resetKey: `${snapshot.universe}|${zoomedSector ?? ''}`,
   })
 
-  const visibleSectors = useMemo(() => {
-    const sectors = snapshot.universes[universe]
-    return zoomedSector ? sectors.filter((sector) => sector.name === zoomedSector) : sectors
-  }, [snapshot, universe, zoomedSector])
+  const visibleSectors = useMemo(
+    () => (zoomedSector ? snapshot.sectors.filter((sector) => sector.name === zoomedSector) : snapshot.sectors),
+    [snapshot, zoomedSector],
+  )
 
   const hasSize = size.width > 0 && size.height > 0
 
@@ -363,7 +375,9 @@ export function Heatmap({
 
   const tiles = useMemo(
     () =>
-      (layout?.leaves() ?? []).map((node) => (
+      (layout?.leaves() ?? [])
+        .filter((node) => isWorthRendering(node, view, size))
+        .map((node) => (
         <StockTile
           key={node.data.id}
           node={node}
@@ -375,7 +389,7 @@ export function Heatmap({
           wasDragged={wasDragged}
         />
       )),
-    [layout, period, maxFontPx, spotlightTicker, onSelectStock, wasDragged],
+    [layout, view, size, period, maxFontPx, spotlightTicker, onSelectStock, wasDragged],
   )
 
   const hoveredLeaf = hover ? layout?.leaves().find((node) => node.data.stock?.ticker === hover.ticker) : undefined
@@ -409,7 +423,13 @@ export function Heatmap({
         />
       )}
       {hover && hoveredLeaf?.data.stock && (
-        <StockTooltip stock={hoveredLeaf.data.stock} sectorName={hoveredLeaf.parent?.data.sector?.name ?? ''} period={period} hover={hover} />
+        <StockTooltip
+          stock={hoveredLeaf.data.stock}
+          sectorName={hoveredLeaf.parent?.data.sector?.name ?? ''}
+          period={period}
+          currency={snapshot.currency}
+          hover={hover}
+        />
       )}
     </div>
   )

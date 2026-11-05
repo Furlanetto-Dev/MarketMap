@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { HistoryRange, StockHistory } from '../shared/heatmap'
+import type { Universe } from '../shared/universes'
 import { track } from './analytics'
 import { fetchJson, messageOf } from './api'
 
@@ -8,14 +9,18 @@ export type StockHistoryState =
   | { status: 'error'; message: string }
   | { status: 'ready'; history: StockHistory }
 
-export function useStockHistory(ticker: string, range: HistoryRange): StockHistoryState {
+function historyUrl(ticker: string, range: HistoryRange, universe: Universe): string {
+  return `/api/history/${encodeURIComponent(ticker)}?${new URLSearchParams({ range, universe })}`
+}
+
+export function useStockHistory(ticker: string, range: HistoryRange, universe: Universe): StockHistoryState {
   const [state, setState] = useState<StockHistoryState>({ status: 'loading' })
 
   useEffect(() => {
     const controller = new AbortController()
     const startedAt = performance.now()
     setState({ status: 'loading' })
-    fetchJson<StockHistory>(`/api/history/${encodeURIComponent(ticker)}?range=${range}`, controller.signal)
+    fetchJson<StockHistory>(historyUrl(ticker, range, universe), controller.signal)
       .then((history) => {
         setState({ status: 'ready', history })
         track('history_loaded', { ticker, range, ms: Math.round(performance.now() - startedAt), points: history.points.length })
@@ -26,7 +31,7 @@ export function useStockHistory(ticker: string, range: HistoryRange): StockHisto
         track('api_failed', { endpoint: 'history', ticker, range, message: messageOf(error) })
       })
     return () => controller.abort()
-  }, [ticker, range])
+  }, [ticker, range, universe])
 
   return state
 }

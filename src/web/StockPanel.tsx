@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { HISTORY_RANGES, changeFor } from '../shared/heatmap'
 import type { HeatmapStock, HistoryPoint, HistoryRange, Period } from '../shared/heatmap'
+import type { Currency, Universe } from '../shared/universes'
 import { track } from './analytics'
 import { FALLING_COLOR, RISING_COLOR, colorForChange } from './colors'
 import { formatAxisDate, formatChange, formatDate, formatMarketCap, formatPrice, formatWeight } from './format'
@@ -17,6 +18,8 @@ const MIN_X_TICK_GAP = 48
 type StockPanelProps = {
   stock: HeatmapStock
   sectorName: string
+  universe: Universe
+  currency: Currency
   period: Period
   historyAvailable: boolean
   onClose: () => void
@@ -33,20 +36,20 @@ function rangeChangePercent(points: HistoryPoint[]): number | null {
   return (last.close / first.close - 1) * 100
 }
 
-type ChartTooltipProps = { active?: boolean; payload?: ReadonlyArray<{ payload?: HistoryPoint }> }
+type ChartTooltipProps = { currency: Currency; active?: boolean; payload?: ReadonlyArray<{ payload?: HistoryPoint }> }
 
-function ChartTooltip({ active, payload }: ChartTooltipProps) {
+function ChartTooltip({ currency, active, payload }: ChartTooltipProps) {
   const point = payload?.[0]?.payload
   if (!active || !point) return null
   return (
     <div className="rounded border border-line bg-surface/95 px-2 py-1 text-xs tabular-nums shadow-lg">
       <div className="text-ink-muted">{formatDate(point.date)}</div>
-      <div className="font-semibold">{formatPrice(point.close)}</div>
+      <div className="font-semibold">{formatPrice(point.close, currency)}</div>
     </div>
   )
 }
 
-function HistoryChart({ points, range }: { points: HistoryPoint[]; range: HistoryRange }) {
+function HistoryChart({ points, range, currency }: { points: HistoryPoint[]; range: HistoryRange; currency: Currency }) {
   const [containerRef, size] = useElementSize<HTMLDivElement>()
   const change = rangeChangePercent(points)
   const lineColor = change !== null && change < 0 ? FALLING_COLOR : RISING_COLOR
@@ -72,13 +75,13 @@ function HistoryChart({ points, range }: { points: HistoryPoint[]; range: Histor
           <YAxis
             orientation="right"
             domain={['auto', 'auto']}
-            tickFormatter={(price: number) => formatPrice(price)}
+            tickFormatter={(price: number) => formatPrice(price, currency)}
             width={Y_AXIS_WIDTH}
             tick={AXIS_TICK}
             axisLine={false}
             tickLine={false}
           />
-          <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--color-ink-muted)', strokeDasharray: '3 3' }} />
+          <Tooltip content={<ChartTooltip currency={currency} />} cursor={{ stroke: 'var(--color-ink-muted)', strokeDasharray: '3 3' }} />
           <Area type="monotone" dataKey="close" stroke={lineColor} strokeWidth={1.75} fill="url(#history-fill)" dot={false} isAnimationActive={false} />
         </AreaChart>
       )}
@@ -88,9 +91,9 @@ function HistoryChart({ points, range }: { points: HistoryPoint[]; range: Histor
 
 const RANGE_OPTIONS = HISTORY_RANGES.map((range) => ({ value: range, label: PERIOD_LABELS[range] }))
 
-function sizeDescription(stock: HeatmapStock): string | null {
+function sizeDescription(stock: HeatmapStock, currency: Currency): string | null {
   if (stock.indexWeight !== null) return `${formatWeight(stock.indexWeight)} do Ibovespa`
-  if (stock.marketCap !== null) return `valor de mercado ${formatMarketCap(stock.marketCap)}`
+  if (stock.marketCap !== null) return `valor de mercado ${formatMarketCap(stock.marketCap, currency)}`
   return null
 }
 
@@ -105,8 +108,10 @@ function ChangeBadge({ label, change, period }: { label: string; change: number 
   )
 }
 
-function HistoryBody({ ticker, range, historyAvailable }: { ticker: string; range: HistoryRange; historyAvailable: boolean }) {
-  const state = useStockHistory(ticker, range)
+type HistoryBodyProps = { ticker: string; range: HistoryRange; universe: Universe; currency: Currency; historyAvailable: boolean }
+
+function HistoryBody({ ticker, range, universe, currency, historyAvailable }: HistoryBodyProps) {
+  const state = useStockHistory(ticker, range, universe)
   if (!historyAvailable) return <p className="text-sm text-ink-muted">Histórico indisponível: o servidor está sem banco configurado.</p>
   if (state.status === 'loading') return <div className="grid h-72 place-items-center text-sm text-ink-muted">Carregando histórico…</div>
   if (state.status === 'error') return <div className="grid h-72 place-items-center text-sm text-amber-400">Não deu para carregar: {state.message}</div>
@@ -121,17 +126,17 @@ function HistoryBody({ ticker, range, historyAvailable }: { ticker: string; rang
           <dl className="flex gap-4 text-xs tabular-nums">
             <div>
               <dt className="text-ink-muted">Mínima</dt>
-              <dd>{formatPrice(low)}</dd>
+              <dd>{formatPrice(low, currency)}</dd>
             </div>
             <div>
               <dt className="text-ink-muted">Máxima</dt>
-              <dd>{formatPrice(high)}</dd>
+              <dd>{formatPrice(high, currency)}</dd>
             </div>
           </dl>
         )}
       </div>
       <div className="h-72 min-h-0">
-        {points.length > 1 ? <HistoryChart points={points} range={range} /> : <p className="text-sm text-ink-muted">Sem histórico para esse período.</p>}
+        {points.length > 1 ? <HistoryChart points={points} range={range} currency={currency} /> : <p className="text-sm text-ink-muted">Sem histórico para esse período.</p>}
       </div>
       {first && (
         <p className="text-[11px] text-ink-muted">
@@ -142,7 +147,7 @@ function HistoryBody({ ticker, range, historyAvailable }: { ticker: string; rang
   )
 }
 
-export function StockPanel({ stock, sectorName, period, historyAvailable, onClose }: StockPanelProps) {
+export function StockPanel({ stock, sectorName, universe, currency, period, historyAvailable, onClose }: StockPanelProps) {
   const [range, setRange] = useState<HistoryRange>(() => initialRange(period))
 
   useEffect(() => {
@@ -182,7 +187,7 @@ export function StockPanel({ stock, sectorName, period, historyAvailable, onClos
           )}
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold leading-tight">{stock.ticker}</h2>
-            <p className="truncate text-sm text-ink-muted">{[stock.name, sectorName, sizeDescription(stock)].filter(Boolean).join(' · ')}</p>
+            <p className="truncate text-sm text-ink-muted">{[stock.name, sectorName, sizeDescription(stock, currency)].filter(Boolean).join(' · ')}</p>
           </div>
           <button
             ref={closeButtonRef}
@@ -200,13 +205,13 @@ export function StockPanel({ stock, sectorName, period, historyAvailable, onClos
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div>
             <div className="text-[11px] uppercase tracking-wide text-ink-muted">Preço</div>
-            <div className="text-2xl font-semibold tabular-nums">{formatPrice(stock.price)}</div>
+            <div className="text-2xl font-semibold tabular-nums">{formatPrice(stock.price, currency)}</div>
           </div>
           <ChangeBadge label="Hoje" change={changeFor(stock, '1d')} period="1d" />
         </div>
 
         <SegmentedControl label="Período do gráfico" options={RANGE_OPTIONS} value={range} onChange={changeRange} tone="surface" />
-        <HistoryBody ticker={stock.ticker} range={range} historyAvailable={historyAvailable} />
+        <HistoryBody ticker={stock.ticker} range={range} universe={universe} currency={currency} historyAvailable={historyAvailable} />
       </section>
     </div>
   )

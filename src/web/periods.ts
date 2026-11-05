@@ -1,4 +1,5 @@
-import type { Period, Universe } from '../shared/heatmap'
+import type { Period } from '../shared/heatmap'
+import type { SizeMeasure } from '../shared/universes'
 
 export const PERIOD_LABELS: Record<Period, string> = {
   '1d': '1D',
@@ -16,12 +17,7 @@ export const PERIOD_DESCRIPTIONS: Record<Period, string> = {
   all: 'no histórico todo',
 }
 
-export const UNIVERSE_LABELS: Record<Universe, string> = {
-  ibov: 'Ibovespa',
-  b3: 'B3',
-}
-
-export const UNIVERSE_SIZE_DESCRIPTIONS: Record<Universe, string> = {
-  ibov: 'tamanho = peso no índice',
-  b3: 'tamanho = valor de mercado',
+export const SIZE_DESCRIPTIONS: Record<SizeMeasure, string> = {
+  'index-weight': 'tamanho = peso no índice',
+  'market-cap': 'tamanho = valor de mercado',
 }

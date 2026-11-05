@@ -4,27 +4,26 @@ import { getConnInfo, serveStatic } from 'hono/bun'
 import { compress } from 'hono/compress'
 import { z } from 'zod'
 import { EVENTS_PATH, SESSION_HEADER, SURFACE_HEADER, isSurface } from '../shared/analytics'
-import { isHistoryRange, locateStock } from '../shared/heatmap'
+import { isHistoryRange } from '../shared/heatmap'
+import { DEFAULT_UNIVERSE, isUniverse } from '../shared/universes'
 import { disabledAnalytics } from './analytics/analytics'
 import type { Analytics } from './analytics/analytics'
 import { MAX_EVENT_BATCH_BYTES, eventBatchSchema, eventRowsOf } from './analytics/event-batch'
 import { NO_SESSION_ID, emptyEventRow } from './analytics/rows'
 import type { EventRow, HttpRequestRow } from './analytics/rows'
 import { clientIpOf } from './client-ip'
-import { brazilMarketDateOf } from './dates'
 import { exchangeDiscordCode, fetchDiscordIdentity } from './discord-oauth'
 import type { DiscordCredentials, DiscordIdentity } from './discord-oauth'
-import type { HeatmapService } from './heatmap-service'
 import { defaultFetcher, messageOf } from './http'
 import type { Fetcher } from './http'
-import { stockHistory } from './price-history'
-import type { PriceHistory } from './price-history'
+import type { Markets } from './markets'
 import type { VisitorLog } from './visitors'
 
 const BUILT_WEB_ROOT = './dist'
 const SESSION_ID = /^[0-9a-f-]{36}$/i
 const MAX_LOGGED_QUERY_LENGTH = 500
 const DURATION_DECIMALS = 100
+const LEGACY_HISTORY_UNIVERSE = 'b3'
 
 const discordTokenRequest = z.object({
   code: z.string().min(1),
@@ -38,8 +37,7 @@ const discordTokenRequest = z.object({
 export type DiscordSignIn = { credentials: DiscordCredentials; fetch?: Fetcher }
 
 export type AppDependencies = {
-  heatmap: HeatmapService
-  history: PriceHistory | null
+  markets: Markets
   visitors?: VisitorLog | null
   discord?: DiscordSignIn | null
   analytics?: Analytics
@@ -78,8 +76,7 @@ function jsonOrNull(text: string): unknown {
 }
 
 export function createApp({
-  heatmap,
-  history,
+  markets,
   visitors = null,
   discord = null,
   analytics = disabledAnalytics,
@@ -145,8 +142,10 @@ export function createApp({
   app.use('/api/*', compress())
 
   app.get('/api/heatmap', async (c) => {
+    const universe = c.req.query('universe') ?? DEFAULT_UNIVERSE
+    if (!isUniverse(universe)) return c.json({ error: `fonte inválida: ${universe}` }, 400)
     try {
-      return c.json(await heatmap.snapshot())
+      return c.json(await markets.heatmap(universe))
     } catch (error) {
       console.error('Mapa de calor indisponível', error)
       return c.json({ error: messageOf(error) }, 503)
@@ -154,13 +153,14 @@ export function createApp({
   })
 
   app.get('/api/history/:ticker', async (c) => {
-    if (!history) return c.json({ error: 'histórico indisponível: configure DATABASE_URL' }, 503)
     const range = c.req.query('range') ?? '30d'
     if (!isHistoryRange(range)) return c.json({ error: `período inválido: ${range}` }, 400)
+    const universe = c.req.query('universe') ?? LEGACY_HISTORY_UNIVERSE
+    if (!isUniverse(universe)) return c.json({ error: `fonte inválida: ${universe}` }, 400)
     try {
-      const located = locateStock(await heatmap.snapshot(), c.req.param('ticker').toUpperCase())
-      if (!located) return c.json({ error: 'ação fora do mapa' }, 404)
-      return c.json(await stockHistory(history, located.stock, range, brazilMarketDateOf(now())))
+      const history = await markets.history(universe, c.req.param('ticker').toUpperCase(), range)
+      if (!history) return c.json({ error: 'ação fora do mapa' }, 404)
+      return c.json(history)
     } catch (error) {
       console.error('Histórico indisponível', error)
       return c.json({ error: messageOf(error) }, 503)

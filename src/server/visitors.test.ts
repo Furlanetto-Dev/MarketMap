@@ -36,12 +36,11 @@ function fakeDiscord({ memberStatus = 200 }: { memberStatus?: number } = {}): { 
   return { fetch, tokenRequests }
 }
 
-const unusedHeatmap = { snapshot: async () => Promise.reject(new Error('não usado')) }
+const unusedMarkets = { heatmap: async () => Promise.reject(new Error('não usado')), history: async () => Promise.reject(new Error('não usado')) }
 
 function appWith(options: { visitors?: VisitorLog; discordFetch?: Fetcher; trustedProxyHops?: number }) {
   return createApp({
-    heatmap: unusedHeatmap,
-    history: null,
+    markets: unusedMarkets,
     visitors: options.visitors ?? null,
     discord: options.discordFetch ? { credentials: CREDENTIALS, fetch: options.discordFetch } : null,
     trustedProxyHops: options.trustedProxyHops ?? 0,
