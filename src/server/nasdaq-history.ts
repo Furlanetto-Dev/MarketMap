@@ -1,13 +1,11 @@
 import { z } from 'zod'
 import type { HistoryPoint } from '../shared/heatmap'
-import { addYears } from './dates'
 import { readJson, requestProvider } from './http'
 import type { Fetcher } from './http'
 
 export const NASDAQ_PROVIDER = 'nasdaq'
 
 const PROVIDER_LABEL = 'Nasdaq'
-const HISTORY_YEARS = 10
 const MAX_RECORDS = 9_999
 const REQUEST_TIMEOUT_MS = 20_000
 const USER_AGENT_ACCEPTED_BY_NASDAQ = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
@@ -21,8 +19,10 @@ const historyResponse = z.object({
   status: z.object({ bCodeMessage: z.array(z.object({ errorMessage: z.string() })).nullable().optional() }).optional(),
 })
 
-function historyUrl(ticker: string, today: string): string {
-  const params = new URLSearchParams({ assetclass: 'stocks', fromdate: addYears(today, -HISTORY_YEARS), todate: today, limit: String(MAX_RECORDS) })
+export type DateSpan = { from: string; to: string }
+
+function historyUrl(ticker: string, { from, to }: DateSpan): string {
+  const params = new URLSearchParams({ assetclass: 'stocks', fromdate: from, todate: to, limit: String(MAX_RECORDS) })
   return `https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker)}/historical?${params}`
 }
 
@@ -55,8 +55,8 @@ export function closesFromHistory(body: unknown): HistoryPoint[] {
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
-export async function fetchNasdaqDailyCloses(fetcher: Fetcher, ticker: string, today: string): Promise<HistoryPoint[]> {
-  const response = await requestProvider(fetcher, PROVIDER_LABEL, historyUrl(ticker, today), {
+export async function fetchNasdaqDailyCloses(fetcher: Fetcher, ticker: string, span: DateSpan): Promise<HistoryPoint[]> {
+  const response = await requestProvider(fetcher, PROVIDER_LABEL, historyUrl(ticker, span), {
     headers: { 'User-Agent': USER_AGENT_ACCEPTED_BY_NASDAQ, Accept: 'application/json' },
     timeoutMs: REQUEST_TIMEOUT_MS,
   })

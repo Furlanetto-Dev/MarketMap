@@ -7,6 +7,7 @@ import { startCloseRecorder } from './close-recorder'
 import { config } from './config'
 import { connectDatabase } from './db/client'
 import { createPostgresHistory } from './db/postgres-history'
+import { createPostgresUsCloses } from './db/postgres-us-closes'
 import { createPostgresVisitorLog } from './db/postgres-visitors'
 import { createFakeMarketSource } from './fake-market'
 import { createHeatmapService } from './heatmap-service'
@@ -36,7 +37,10 @@ const heatmap = config.fakeQuotes
 
 if (history && !config.fakeQuotes) startCloseRecorder({ source: liveSource, writer: history })
 
-const us = createUsMarket({ onUpstream: (report) => analytics.recordEvents([upstreamEventRow(report, new Date())]) })
+const us = createUsMarket({
+  closes: database ? createPostgresUsCloses(database.db) : undefined,
+  onUpstream: (report) => analytics.recordEvents([upstreamEventRow(report, new Date())]),
+})
 
 const app = createApp({
   markets: createMarkets({ b3: heatmap, b3History: history, us }),

@@ -5,6 +5,7 @@ import type { Fetcher } from './http'
 import { createMarkets } from './markets'
 import { closesFromHistory } from './nasdaq-history'
 import { scanRequestFor, sectorsFromScan } from './tradingview'
+import { createMemoryUsCloseStore } from './us-closes'
 import { createUsMarket } from './us-market'
 import type { UpstreamReport } from './us-market'
 
@@ -158,6 +159,84 @@ describe('createUsMarket', () => {
     expect(reports.map(({ provider, universe, ticker, rows, error }) => ({ provider, universe, ticker, rows, error }))).toEqual([
       { provider: 'tradingview', universe: 'dj-industrial', ticker: null, rows: 3, error: null },
       { provider: 'nasdaq', universe: 'dj-industrial', ticker: 'JPM', rows: 3, error: null },
+    ])
+  })
+})
+
+describe('saved US history', () => {
+  type Row = { date: string; close: string }
+
+  function nasdaqServing(rowsFor: (from: string) => Row[] | 'down') {
+    const requestedFrom: string[] = []
+    const fetch: Fetcher = async (url) => {
+      if (url.startsWith('https://scanner.tradingview.com/')) return Response.json(SCAN)
+      const from = new URL(url).searchParams.get('fromdate') ?? ''
+      requestedFrom.push(from)
+      const rows = rowsFor(from)
+      return rows === 'down' ? new Response('busy', { status: 503 }) : Response.json({ data: { tradesTable: { rows } } })
+    }
+    return { fetch, requestedFrom }
+  }
+
+  const TEN_YEARS: Row[] = [
+    { date: '11/03/2026', close: '$110.00' },
+    { date: '11/04/2026', close: '$120.00' },
+  ]
+
+  function marketOn(isoInstant: string, fetch: Fetcher, closes = createMemoryUsCloseStore()) {
+    return { market: createUsMarket({ fetch, closes, now: () => new Date(isoInstant), isTradingWindow: () => true }), closes }
+  }
+
+  test('saves ten years on the first open and reuses them after a restart on the same day', async () => {
+    const nasdaq = nasdaqServing(() => TEN_YEARS)
+    const { closes } = marketOn('2026-11-05T16:00:00Z', nasdaq.fetch)
+    await marketOn('2026-11-05T16:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', 'all')
+    await marketOn('2026-11-05T18:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', '1y')
+    expect(nasdaq.requestedFrom).toEqual(['2016-11-05'])
+    expect(await closes.closes('JPM')).toEqual([
+      { date: '2026-11-03', close: 110 },
+      { date: '2026-11-04', close: 120 },
+    ])
+  })
+
+  test('on a new day asks only for the days after the last saved close', async () => {
+    const nasdaq = nasdaqServing((from) => (from === '2026-11-04' ? [{ date: '11/05/2026', close: '$125.00' }, { date: '11/04/2026', close: '$120.00' }] : TEN_YEARS))
+    const { closes } = marketOn('2026-11-05T16:00:00Z', nasdaq.fetch)
+    await marketOn('2026-11-05T16:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', 'all')
+    await marketOn('2026-11-06T16:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', 'all')
+    expect(nasdaq.requestedFrom).toEqual(['2016-11-05', '2026-11-04'])
+    expect((await closes.closes('JPM')).at(-1)).toEqual({ date: '2026-11-05', close: 125 })
+  })
+
+  test('redoes the whole history when the provider rewrote the past after a split', async () => {
+    let split = false
+    const nasdaq = nasdaqServing(() =>
+      split
+        ? [
+            { date: '11/03/2026', close: '$11.00' },
+            { date: '11/04/2026', close: '$12.00' },
+            { date: '11/05/2026', close: '$12.50' },
+          ]
+        : TEN_YEARS,
+    )
+    const { closes } = marketOn('2026-11-05T16:00:00Z', nasdaq.fetch)
+    await marketOn('2026-11-05T16:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', 'all')
+    split = true
+    await marketOn('2026-11-06T16:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', 'all')
+    expect(nasdaq.requestedFrom).toEqual(['2016-11-05', '2026-11-04', '2016-11-06'])
+    expect((await closes.closes('JPM')).map((point) => point.close)).toEqual([11, 12, 12.5])
+  })
+
+  test('serves the saved history when Nasdaq is down', async () => {
+    let down = false
+    const nasdaq = nasdaqServing(() => (down ? 'down' : TEN_YEARS))
+    const { closes } = marketOn('2026-11-05T16:00:00Z', nasdaq.fetch)
+    await marketOn('2026-11-05T16:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', 'all')
+    down = true
+    const history = await marketOn('2026-11-06T16:00:00Z', nasdaq.fetch, closes).market.history('sp500', 'JPM', 'all')
+    expect(history?.points.slice(0, 2)).toEqual([
+      { date: '2026-11-03', close: 110 },
+      { date: '2026-11-04', close: 120 },
     ])
   })
 })

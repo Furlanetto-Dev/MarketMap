@@ -2,7 +2,7 @@ import { locateStock } from '../shared/heatmap'
 import type { HeatmapSector, HeatmapSnapshot, HistoryPoint, HistoryRange, StockHistory } from '../shared/heatmap'
 import { US_UNIVERSES } from '../shared/universes'
 import type { UsUniverse } from '../shared/universes'
-import { usMarketDateOf } from './dates'
+import { addYears, usMarketDateOf } from './dates'
 import { defaultFetcher, messageOf } from './http'
 import type { Fetcher } from './http'
 import { isWithinUsTradingWindow } from './market-hours'
@@ -10,12 +10,14 @@ import { NASDAQ_PROVIDER, fetchNasdaqDailyCloses } from './nasdaq-history'
 import { stockHistoryFromCloses } from './price-history'
 import { createRefreshingCache } from './refreshing-cache'
 import { TRADINGVIEW_PROVIDER, fetchTradingViewSectors } from './tradingview'
+import { createMemoryUsCloseStore } from './us-closes'
+import type { UsCloseStore } from './us-closes'
 
 const SNAPSHOT_TTL_IN_SESSION_MS = 50_000
 const SNAPSHOT_TTL_OFF_SESSION_MS = 30 * 60_000
 const RETRY_AFTER_FAILURE_MS = 30_000
-const HISTORY_TTL_MS = 6 * 60 * 60_000
-const MAX_CACHED_HISTORIES = 400
+const HISTORY_YEARS = 10
+const REWRITTEN_CLOSE_TOLERANCE = 0.005
 
 export type UpstreamReport = { provider: string; universe: UsUniverse; ticker: string | null; ms: number; rows: number; error: string | null }
 
@@ -29,12 +31,16 @@ export type UsMarketOptions = {
   now?: () => Date
   isTradingWindow?: (instant: Date) => boolean
   onUpstream?: (report: UpstreamReport) => void
+  closes?: UsCloseStore
 }
-
-type CachedCloses = { day: string; at: number; closes: Promise<HistoryPoint[]> }
 
 function stockCountOf(sectors: HeatmapSector[]): number {
   return sectors.reduce((total, sector) => total + sector.stocks.length, 0)
+}
+
+function hasRewrittenPast(lastStored: HistoryPoint, fetched: HistoryPoint[]): boolean {
+  const overlap = fetched.find((point) => point.date === lastStored.date)
+  return overlap !== undefined && Math.abs(overlap.close / lastStored.close - 1) > REWRITTEN_CLOSE_TOLERANCE
 }
 
 export function createUsMarket({
@@ -42,8 +48,9 @@ export function createUsMarket({
   now = () => new Date(),
   isTradingWindow = isWithinUsTradingWindow,
   onUpstream = () => undefined,
+  closes = createMemoryUsCloseStore(),
 }: UsMarketOptions = {}): UsMarket {
-  const histories = new Map<string, CachedCloses>()
+  const syncsInFlight = new Map<string, Promise<HistoryPoint[]>>()
 
   async function measured<T>(provider: string, universe: UsUniverse, ticker: string | null, task: () => Promise<T>, rowsOf: (value: T) => number): Promise<T> {
     const startedAt = performance.now()
@@ -83,25 +90,37 @@ export function createUsMarket({
     return current()
   }
 
-  function forgetOldestHistories() {
-    for (const ticker of histories.keys()) {
-      if (histories.size <= MAX_CACHED_HISTORIES) return
-      histories.delete(ticker)
+  async function syncCloses(universe: UsUniverse, ticker: string, today: string): Promise<HistoryPoint[]> {
+    const stored = await closes.closes(ticker)
+    const fetchSince = (from: string) =>
+      measured(NASDAQ_PROVIDER, universe, ticker, () => fetchNasdaqDailyCloses(fetcher, ticker, { from, to: today }), (points) => points.length)
+    const replaceAll = async () => {
+      const everything = await fetchSince(addYears(today, -HISTORY_YEARS))
+      await closes.save(ticker, everything, { syncedOn: today, replaceAll: true })
+      return everything
+    }
+    const lastStored = stored.at(-1)
+    try {
+      if (!lastStored) return await replaceAll()
+      const recent = await fetchSince(lastStored.date)
+      if (hasRewrittenPast(lastStored, recent)) return await replaceAll()
+      const newDays = recent.filter((point) => point.date > lastStored.date)
+      await closes.save(ticker, newDays, { syncedOn: today, replaceAll: false })
+      return [...stored, ...newDays]
+    } catch (error) {
+      if (!lastStored) throw error
+      console.error(`Histórico de ${ticker} não atualizou, segue o salvo: ${messageOf(error)}`)
+      return stored
     }
   }
 
-  function dailyCloses(universe: UsUniverse, ticker: string, instant: Date): Promise<HistoryPoint[]> {
-    const day = usMarketDateOf(instant)
-    const cached = histories.get(ticker)
-    if (cached && cached.day === day && instant.getTime() - cached.at < HISTORY_TTL_MS) return cached.closes
-    const closes = measured(NASDAQ_PROVIDER, universe, ticker, () => fetchNasdaqDailyCloses(fetcher, ticker, day), (points) => points.length)
-    histories.delete(ticker)
-    histories.set(ticker, { day, at: instant.getTime(), closes })
-    closes.catch(() => {
-      if (histories.get(ticker)?.closes === closes) histories.delete(ticker)
-    })
-    forgetOldestHistories()
-    return closes
+  async function dailyCloses(universe: UsUniverse, ticker: string, today: string): Promise<HistoryPoint[]> {
+    if ((await closes.lastSyncedOn(ticker)) === today) return closes.closes(ticker)
+    const inFlight = syncsInFlight.get(ticker)
+    if (inFlight) return inFlight
+    const sync = syncCloses(universe, ticker, today).finally(() => syncsInFlight.delete(ticker))
+    syncsInFlight.set(ticker, sync)
+    return sync
   }
 
   return {
@@ -109,8 +128,8 @@ export function createUsMarket({
     async history(universe, ticker, range) {
       const located = locateStock((await snapshot(universe)).sectors, ticker)
       if (!located) return null
-      const instant = now()
-      return stockHistoryFromCloses(located.stock, range, await dailyCloses(universe, ticker, instant), usMarketDateOf(instant))
+      const today = usMarketDateOf(now())
+      return stockHistoryFromCloses(located.stock, range, await dailyCloses(universe, ticker, today), today)
     },
   }
 }
