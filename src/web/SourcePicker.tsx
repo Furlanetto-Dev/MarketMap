@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { MARKET_INFO, universeInfo } from '../shared/universes'
+import { marketInfo, universeInfo } from '../shared/universes'
 import type { Universe } from '../shared/universes'
 import { track } from './analytics'
 import { Flag } from './Flag'
@@ -127,7 +127,7 @@ export function SourcePicker({ value, compact, onChange }: SourcePickerProps) {
         onClick={(event) => (open ? closePicker(null) : openPicker(event.detail === 0 ? 'keyboard' : 'click'))}
       >
         <Flag market={current.market} className={compact ? 'h-3' : 'h-3.5'} />
-        <span className="truncate">{current.label}</span>
+        <span className="truncate">{current.title}</span>
         <Chevron open={open} />
       </button>
       {open && (
@@ -155,8 +155,8 @@ export function SourcePicker({ value, compact, onChange }: SourcePickerProps) {
           </div>
           <div id={listId} role="listbox" aria-label="Fontes" className="min-h-0 overflow-y-auto px-1.5 pb-1.5">
             {groups.map((group) => (
-              <div key={group.market} role="group" aria-label={MARKET_INFO[group.market].name}>
-                <div className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-ink-muted uppercase">{MARKET_INFO[group.market].name}</div>
+              <div key={group.market} role="group" aria-label={marketInfo(group.market).name}>
+                <div className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-ink-muted uppercase">{marketInfo(group.market).name}</div>
                 {group.sources.map((source) => (
                   <button
                     key={source.id}

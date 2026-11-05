@@ -14,7 +14,7 @@ import { createHeatmapService } from './heatmap-service'
 import { messageOf } from './http'
 import { createLiveMarketSource } from './market'
 import { createMarkets } from './markets'
-import { createUsMarket } from './us-market'
+import { createTradingViewMarket } from './tradingview-market'
 
 const database = config.databaseUrl ? connectDatabase(config.databaseUrl) : null
 const history = database ? createPostgresHistory(database.db) : null
@@ -37,13 +37,13 @@ const heatmap = config.fakeQuotes
 
 if (history && !config.fakeQuotes) startCloseRecorder({ source: liveSource, writer: history })
 
-const us = createUsMarket({
+const tradingView = createTradingViewMarket({
   closes: database ? createPostgresUsCloses(database.db) : undefined,
   onUpstream: (report) => analytics.recordEvents([upstreamEventRow(report, new Date())]),
 })
 
 const app = createApp({
-  markets: createMarkets({ b3: heatmap, b3History: history, us }),
+  markets: createMarkets({ b3: heatmap, b3History: history, tradingView }),
   visitors,
   discord: config.discord ? { credentials: config.discord } : null,
   analytics,

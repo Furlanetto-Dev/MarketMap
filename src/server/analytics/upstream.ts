@@ -1,4 +1,4 @@
-import type { UpstreamReport } from '../us-market'
+import type { UpstreamReport } from '../tradingview-market'
 import { emptyEventRow } from './rows'
 import type { EventRow } from './rows'
 

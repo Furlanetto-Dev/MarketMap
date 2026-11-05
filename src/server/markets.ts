@@ -1,12 +1,12 @@
 import { locateStock } from '../shared/heatmap'
 import type { HeatmapSnapshot, HistoryRange, StockHistory } from '../shared/heatmap'
-import { isUsUniverse } from '../shared/universes'
+import { isB3Universe } from '../shared/universes'
 import type { B3Universe, Universe } from '../shared/universes'
 import { brazilMarketDateOf } from './dates'
 import type { HeatmapService } from './heatmap-service'
 import { stockHistory } from './price-history'
 import type { PriceHistory } from './price-history'
-import type { UsMarket } from './us-market'
+import type { TradingViewMarket } from './tradingview-market'
 
 export type Markets = {
   heatmap(universe: Universe): Promise<HeatmapSnapshot>
@@ -16,11 +16,11 @@ export type Markets = {
 export type MarketsDependencies = {
   b3: HeatmapService
   b3History: PriceHistory | null
-  us: UsMarket
+  tradingView: TradingViewMarket
   now?: () => Date
 }
 
-export function createMarkets({ b3, b3History, us, now = () => new Date() }: MarketsDependencies): Markets {
+export function createMarkets({ b3, b3History, tradingView, now = () => new Date() }: MarketsDependencies): Markets {
   async function b3Heatmap(universe: B3Universe): Promise<HeatmapSnapshot> {
     const snapshot = await b3.snapshot()
     return {
@@ -29,6 +29,7 @@ export function createMarkets({ b3, b3History, us, now = () => new Date() }: Mar
       currency: 'BRL',
       fetchedAt: snapshot.fetchedAt,
       historyAvailable: snapshot.historyAvailable,
+      chartAvailable: b3History !== null,
       sectors: snapshot.universes[universe],
     }
   }
@@ -41,7 +42,7 @@ export function createMarkets({ b3, b3History, us, now = () => new Date() }: Mar
   }
 
   return {
-    heatmap: (universe) => (isUsUniverse(universe) ? us.snapshot(universe) : b3Heatmap(universe)),
-    history: (universe, ticker, range) => (isUsUniverse(universe) ? us.history(universe, ticker, range) : b3StockHistory(universe, ticker, range)),
+    heatmap: (universe) => (isB3Universe(universe) ? b3Heatmap(universe) : tradingView.snapshot(universe)),
+    history: (universe, ticker, range) => (isB3Universe(universe) ? b3StockHistory(universe, ticker, range) : tradingView.history(universe, ticker, range)),
   }
 }

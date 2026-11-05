@@ -4,15 +4,16 @@ import type { HeatmapService } from './heatmap-service'
 import type { Fetcher } from './http'
 import { createMarkets } from './markets'
 import { closesFromHistory } from './nasdaq-history'
-import { scanRequestFor, sectorsFromScan } from './tradingview'
+import { scanRequestFor, scanTargetFor, scanUrlFor, sectorsFromScan } from './tradingview'
+import type { ScanTarget } from './tradingview'
 import { createMemoryUsCloseStore } from './us-closes'
-import { createUsMarket } from './us-market'
-import type { UpstreamReport } from './us-market'
+import { createTradingViewMarket } from './tradingview-market'
+import type { UpstreamReport } from './tradingview-market'
 
-const SCAN_COLUMNS = 13
+const SCAN_COLUMNS = 16
 
 function scanRow(name: string, description: string, overrides: Partial<Record<number, unknown>> = {}) {
-  const values: unknown[] = [name, description, 100, 1.5, 1_000_000_000, 'Electronic Technology', 4, 20, 30, 900, name.toLowerCase(), 1_000, ['common']]
+  const values: unknown[] = [name, description, 100, 1.5, 1_000_000_000, 'Electronic Technology', 4, 20, 30, 900, name.toLowerCase(), 1_000, ['common'], 'USD', 'USD', 'NASDAQ']
   for (const [index, value] of Object.entries(overrides)) values[Number(index)] = value
   expect(values).toHaveLength(SCAN_COLUMNS)
   return { s: `NASDAQ:${name}`, d: values }
@@ -58,11 +59,18 @@ function fakeUpstream() {
   return { fetch, calls, fail: () => (failing = true) }
 }
 
+function targetOf(universe: string): ScanTarget {
+  const target = scanTargetFor(universe)
+  if (!target) throw new Error(`sem alvo para ${universe}`)
+  return target
+}
+
 describe('sectorsFromScan', () => {
-  const sectors = sectorsFromScan(SCAN)
+  const { sectors, currency } = sectorsFromScan(SCAN, { fallbackCurrency: 'USD', excludesPreferred: true })
   const stocks = sectors.flatMap((sector) => sector.stocks)
 
-  test('groups by translated sector, sized by market cap', () => {
+  test('groups by translated sector, sized by market cap, in the most common currency', () => {
+    expect(currency).toBe('USD')
     expect(sectors.map((sector) => sector.name)).toEqual(['Tecnologia eletrônica', 'Financeiro'])
     expect(stocks.find((stock) => stock.ticker === 'JPM')).toMatchObject({ size: 700_000_000_000, marketCap: 700_000_000_000, indexWeight: null })
   })
@@ -91,8 +99,48 @@ describe('sectorsFromScan', () => {
   })
 
   test('asks for the index members, or every listed primary stock for all US companies', () => {
-    expect(scanRequestFor('sp500')).toMatchObject({ symbols: { symbolset: ['SYML:SP;SPX'] } })
-    expect(scanRequestFor('us-all')).toMatchObject({ filter: expect.arrayContaining([{ left: 'is_primary', operation: 'equal', right: true }]) })
+    expect(scanRequestFor(targetOf('sp500'))).toMatchObject({ symbols: { symbolset: ['SYML:SP;SPX'] } })
+    expect(scanRequestFor(targetOf('us-all'))).toMatchObject({ filter: expect.arrayContaining([{ left: 'is_primary', operation: 'equal', right: true }]) })
+  })
+
+  test('scans the country market, or every European market converted to dollars', () => {
+    expect(scanUrlFor(targetOf('jp-ni225'))).toBe('https://scanner.tradingview.com/japan/scan')
+    expect(scanRequestFor(targetOf('jp-all'))).toMatchObject({ markets: ['japan'], filter: expect.arrayContaining([{ left: 'is_primary', operation: 'equal', right: true }]) })
+    expect(scanUrlFor(targetOf('eu-sx5e'))).toBe('https://scanner.tradingview.com/global/scan')
+    expect(scanRequestFor(targetOf('eu-sx5e'))).toMatchObject({ symbols: { symbolset: ['SYML:TVC;SX5E'] }, price_conversion: { to_currency: 'USD' } })
+    expect(scanTargetFor('lua')).toBeNull()
+  })
+
+  test('keeps preferred shares outside the US, once per company', () => {
+    const brazil = sectorsFromScan(
+      {
+        data: [
+          scanRow('PETR4', 'Petroleo Brasileiro SA Pfd', { 4: 600_000_000_000, 11: 50_000_000, 12: ['preferred'], 13: 'BRL', 14: 'BRL' }),
+          scanRow('PETR3', 'Petroleo Brasileiro SA', { 4: 600_000_000_000, 11: 10_000_000, 13: 'BRL', 14: 'BRL' }),
+          scanRow('VALE3', 'Vale SA', { 4: 300_000_000_000, 13: 'BRL', 14: 'BRL' }),
+        ],
+      },
+      { fallbackCurrency: 'BRL', excludesPreferred: false },
+    )
+    expect(brazil.sectors.flatMap((sector) => sector.stocks.map((stock) => stock.ticker)).sort()).toEqual(['PETR4', 'VALE3'])
+  })
+
+  test('keeps each stock currency when it differs, and tells apart equal tickers from different exchanges', () => {
+    const european = sectorsFromScan(
+      {
+        data: [
+          scanRow('SAN', 'Banco Santander', { 13: 'EUR', 15: 'BME' }),
+          scanRow('SAN', 'Sanofi', { 13: 'EUR', 15: 'EURONEXT', 4: 2_000_000_000 }),
+          scanRow('SHEL', 'Shell plc', { 13: 'GBX', 15: 'LSE', 4: 3_000_000_000 }),
+        ],
+      },
+      { fallbackCurrency: 'USD', excludesPreferred: false },
+    )
+    const stocks = european.sectors.flatMap((sector) => sector.stocks)
+    expect(european.currency).toBe('EUR')
+    expect(stocks.map((stock) => stock.ticker).sort()).toEqual(['BME:SAN', 'EURONEXT:SAN', 'SHEL'])
+    expect(stocks.find((stock) => stock.ticker === 'SHEL')).toMatchObject({ currency: 'GBX', marketCapCurrency: 'USD' })
+    expect(stocks.find((stock) => stock.ticker === 'BME:SAN')?.currency).toBeUndefined()
   })
 })
 
@@ -110,11 +158,11 @@ describe('closesFromHistory', () => {
   })
 })
 
-describe('createUsMarket', () => {
+describe('createTradingViewMarket', () => {
   test('caches each index separately inside the session TTL', async () => {
     let nowMs = Date.parse('2026-11-05T16:00:00Z')
     const upstream = fakeUpstream()
-    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date(nowMs), isTradingWindow: () => true })
+    const market = createTradingViewMarket({ fetch: upstream.fetch, now: () => new Date(nowMs), isTradingWindow: () => true })
     await market.snapshot('sp500')
     await market.snapshot('sp500')
     await market.snapshot('nasdaq100')
@@ -128,7 +176,7 @@ describe('createUsMarket', () => {
   test('keeps the last snapshot when TradingView refuses a refresh', async () => {
     let nowMs = Date.parse('2026-11-05T16:00:00Z')
     const upstream = fakeUpstream()
-    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date(nowMs), isTradingWindow: () => true })
+    const market = createTradingViewMarket({ fetch: upstream.fetch, now: () => new Date(nowMs), isTradingWindow: () => true })
     const first = await market.snapshot('sp500')
     upstream.fail()
     nowMs += 120_000
@@ -137,7 +185,7 @@ describe('createUsMarket', () => {
 
   test('builds history from cached daily closes plus the live price', async () => {
     const upstream = fakeUpstream()
-    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date('2026-11-05T16:00:00Z'), isTradingWindow: () => true })
+    const market = createTradingViewMarket({ fetch: upstream.fetch, now: () => new Date('2026-11-05T16:00:00Z'), isTradingWindow: () => true })
     const history = await market.history('sp500', 'JPM', '30d')
     expect(history?.points).toEqual([
       { date: '2026-10-01', close: 1000 },
@@ -154,12 +202,36 @@ describe('createUsMarket', () => {
   test('reports every upstream call with its timing and size', async () => {
     const reports: UpstreamReport[] = []
     const upstream = fakeUpstream()
-    const market = createUsMarket({ fetch: upstream.fetch, now: () => new Date('2026-11-05T16:00:00Z'), onUpstream: (report) => reports.push(report) })
+    const market = createTradingViewMarket({ fetch: upstream.fetch, now: () => new Date('2026-11-05T16:00:00Z'), onUpstream: (report) => reports.push(report) })
     await market.history('dj-industrial', 'JPM', '1y')
     expect(reports.map(({ provider, universe, ticker, rows, error }) => ({ provider, universe, ticker, rows, error }))).toEqual([
       { provider: 'tradingview', universe: 'dj-industrial', ticker: null, rows: 3, error: null },
       { provider: 'nasdaq', universe: 'dj-industrial', ticker: 'JPM', rows: 3, error: null },
     ])
+  })
+})
+
+describe('markets outside the US', () => {
+  test('serve the country currency without a chart', async () => {
+    const upstream = fakeUpstream()
+    const market = createTradingViewMarket({ fetch: upstream.fetch, now: () => new Date('2026-11-05T16:00:00Z') })
+    expect(await market.snapshot('jp-ni225')).toMatchObject({ universe: 'jp-ni225', chartAvailable: false })
+    await expect(market.history('jp-ni225', 'JPM', '30d')).rejects.toThrow('gráfico ainda indisponível')
+  })
+
+  test('slow down to every ten minutes while prices stand still', async () => {
+    let nowMs = Date.parse('2026-11-05T16:00:00Z')
+    const upstream = fakeUpstream()
+    const market = createTradingViewMarket({ fetch: upstream.fetch, now: () => new Date(nowMs) })
+    await market.snapshot('de-dax')
+    nowMs += 60_000
+    await market.snapshot('de-dax')
+    nowMs += 60_000
+    await market.snapshot('de-dax')
+    expect(upstream.calls.scans).toHaveLength(2)
+    nowMs += 10 * 60_000
+    await market.snapshot('de-dax')
+    expect(upstream.calls.scans).toHaveLength(3)
   })
 })
 
@@ -184,7 +256,7 @@ describe('saved US history', () => {
   ]
 
   function marketOn(isoInstant: string, fetch: Fetcher, closes = createMemoryUsCloseStore()) {
-    return { market: createUsMarket({ fetch, closes, now: () => new Date(isoInstant), isTradingWindow: () => true }), closes }
+    return { market: createTradingViewMarket({ fetch, closes, now: () => new Date(isoInstant), isTradingWindow: () => true }), closes }
   }
 
   test('saves ten years on the first open and reuses them after a restart on the same day', async () => {
@@ -245,8 +317,8 @@ describe('GET /api/heatmap', () => {
   const unusedB3: HeatmapService = { snapshot: () => Promise.reject(new Error('B3 não usada')) }
 
   function appWithUs() {
-    const us = createUsMarket({ fetch: fakeUpstream().fetch, now: () => new Date('2026-11-05T16:00:00Z') })
-    return createApp({ markets: createMarkets({ b3: unusedB3, b3History: null, us }) })
+    const us = createTradingViewMarket({ fetch: fakeUpstream().fetch, now: () => new Date('2026-11-05T16:00:00Z') })
+    return createApp({ markets: createMarkets({ b3: unusedB3, b3History: null, tradingView: us }) })
   }
 
   test('serves the requested US index', async () => {

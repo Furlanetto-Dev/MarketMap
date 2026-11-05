@@ -255,7 +255,7 @@ export function App() {
             universe={universe}
             currency={snapshot.currency}
             period={effectivePeriod}
-            historyAvailable={historyAvailable}
+            chartAvailable={snapshot.chartAvailable}
             onClose={() => setSelectedTicker(null)}
           />
         </Suspense>

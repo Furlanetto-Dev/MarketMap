@@ -210,7 +210,7 @@ function StockTooltip({ stock, sectorName, period, currency, hover }: StockToolt
       </div>
       <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 tabular-nums">
         <dt className="text-ink-muted">Preço</dt>
-        <dd className="text-right">{formatPrice(stock.price, currency)}</dd>
+        <dd className="text-right">{formatPrice(stock.price, stock.currency ?? currency)}</dd>
         <dt className="text-ink-muted">Variação</dt>
         <dd className="text-right">
           <span className="rounded px-1.5 py-px font-semibold text-white" style={{ backgroundColor: colorForChange(change, period) }}>
@@ -227,7 +227,7 @@ function StockTooltip({ stock, sectorName, period, currency, hover }: StockToolt
         {stock.marketCap !== null && (
           <>
             <dt className="text-ink-muted">Valor de mercado</dt>
-            <dd className="text-right">{formatMarketCap(stock.marketCap, currency)}</dd>
+            <dd className="text-right">{formatMarketCap(stock.marketCap, stock.marketCapCurrency ?? currency)}</dd>
           </>
         )}
         <dt className="text-ink-muted">Setor</dt>

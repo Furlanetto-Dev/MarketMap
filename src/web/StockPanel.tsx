@@ -21,7 +21,7 @@ type StockPanelProps = {
   universe: Universe
   currency: Currency
   period: Period
-  historyAvailable: boolean
+  chartAvailable: boolean
   onClose: () => void
 }
 
@@ -91,6 +91,19 @@ function HistoryChart({ points, range, currency }: { points: HistoryPoint[]; ran
 
 const RANGE_OPTIONS = HISTORY_RANGES.map((range) => ({ value: range, label: PERIOD_LABELS[range] }))
 
+function PeriodSummary({ stock }: { stock: HeatmapStock }) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        {HISTORY_RANGES.map((range) => (
+          <ChangeBadge key={range} label={PERIOD_LABELS[range]} change={changeFor(stock, range)} period={range} />
+        ))}
+      </div>
+      <p className="text-[11px] text-ink-muted">O gráfico desta bolsa ainda não está disponível; as variações acima são atualizadas junto com o mapa.</p>
+    </>
+  )
+}
+
 function sizeDescription(stock: HeatmapStock, currency: Currency): string | null {
   if (stock.indexWeight !== null) return `${formatWeight(stock.indexWeight)} do Ibovespa`
   if (stock.marketCap !== null) return `valor de mercado ${formatMarketCap(stock.marketCap, currency)}`
@@ -108,11 +121,10 @@ function ChangeBadge({ label, change, period }: { label: string; change: number 
   )
 }
 
-type HistoryBodyProps = { ticker: string; range: HistoryRange; universe: Universe; currency: Currency; historyAvailable: boolean }
+type HistoryBodyProps = { ticker: string; range: HistoryRange; universe: Universe; currency: Currency }
 
-function HistoryBody({ ticker, range, universe, currency, historyAvailable }: HistoryBodyProps) {
+function HistoryBody({ ticker, range, universe, currency }: HistoryBodyProps) {
   const state = useStockHistory(ticker, range, universe)
-  if (!historyAvailable) return <p className="text-sm text-ink-muted">Histórico indisponível: o servidor está sem banco configurado.</p>
   if (state.status === 'loading') return <div className="grid h-72 place-items-center text-sm text-ink-muted">Carregando histórico…</div>
   if (state.status === 'error') return <div className="grid h-72 place-items-center text-sm text-amber-400">Não deu para carregar: {state.message}</div>
 
@@ -147,8 +159,9 @@ function HistoryBody({ ticker, range, universe, currency, historyAvailable }: Hi
   )
 }
 
-export function StockPanel({ stock, sectorName, universe, currency, period, historyAvailable, onClose }: StockPanelProps) {
+export function StockPanel({ stock, sectorName, universe, currency, period, chartAvailable, onClose }: StockPanelProps) {
   const [range, setRange] = useState<HistoryRange>(() => initialRange(period))
+  const priceCurrency = stock.currency ?? currency
 
   useEffect(() => {
     const openedAt = performance.now()
@@ -187,7 +200,7 @@ export function StockPanel({ stock, sectorName, universe, currency, period, hist
           )}
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold leading-tight">{stock.ticker}</h2>
-            <p className="truncate text-sm text-ink-muted">{[stock.name, sectorName, sizeDescription(stock, currency)].filter(Boolean).join(' · ')}</p>
+            <p className="truncate text-sm text-ink-muted">{[stock.name, sectorName, sizeDescription(stock, stock.marketCapCurrency ?? currency)].filter(Boolean).join(' · ')}</p>
           </div>
           <button
             ref={closeButtonRef}
@@ -205,13 +218,19 @@ export function StockPanel({ stock, sectorName, universe, currency, period, hist
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div>
             <div className="text-[11px] uppercase tracking-wide text-ink-muted">Preço</div>
-            <div className="text-2xl font-semibold tabular-nums">{formatPrice(stock.price, currency)}</div>
+            <div className="text-2xl font-semibold tabular-nums">{formatPrice(stock.price, priceCurrency)}</div>
           </div>
           <ChangeBadge label="Hoje" change={changeFor(stock, '1d')} period="1d" />
         </div>
 
-        <SegmentedControl label="Período do gráfico" options={RANGE_OPTIONS} value={range} onChange={changeRange} tone="surface" />
-        <HistoryBody ticker={stock.ticker} range={range} universe={universe} currency={currency} historyAvailable={historyAvailable} />
+        {chartAvailable ? (
+          <>
+            <SegmentedControl label="Período do gráfico" options={RANGE_OPTIONS} value={range} onChange={changeRange} tone="surface" />
+            <HistoryBody ticker={stock.ticker} range={range} universe={universe} currency={priceCurrency} />
+          </>
+        ) : (
+          <PeriodSummary stock={stock} />
+        )}
       </section>
     </div>
   )

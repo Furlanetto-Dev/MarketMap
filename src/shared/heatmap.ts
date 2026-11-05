@@ -24,6 +24,8 @@ export type HeatmapStock = {
   marketCap: number | null
   logoUrl: string | null
   changes: Partial<Record<Period, PeriodChange>>
+  currency?: Currency
+  marketCapCurrency?: Currency
 }
 
 export type HeatmapSector = {
@@ -37,6 +39,7 @@ export type HeatmapSnapshot = {
   currency: Currency
   fetchedAt: string
   historyAvailable: boolean
+  chartAvailable: boolean
   sectors: HeatmapSector[]
 }
 
