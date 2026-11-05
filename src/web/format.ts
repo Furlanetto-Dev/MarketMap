@@ -13,18 +13,26 @@ const largeChangeFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits
 
 const LARGE_CHANGE_PERCENT = 1000
 
-const priceFormats: Record<Currency, Intl.NumberFormat> = {
-  BRL: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }),
-  USD: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }),
-}
+const plainNumberFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+
+const priceFormats = new Map<Currency, Intl.NumberFormat | null>()
 
 const weightFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-function compactCurrencyFormat(currency: Currency): Intl.NumberFormat {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 })
-}
+const marketCapFormats = new Map<Currency, Intl.NumberFormat | null>()
 
-const marketCapFormats: Record<Currency, Intl.NumberFormat> = { BRL: compactCurrencyFormat('BRL'), USD: compactCurrencyFormat('USD') }
+const plainCompactFormat = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+
+function currencyFormat(cache: Map<Currency, Intl.NumberFormat | null>, currency: Currency, options: Intl.NumberFormatOptions): Intl.NumberFormat | null {
+  if (!cache.has(currency)) {
+    try {
+      cache.set(currency, new Intl.NumberFormat('pt-BR', { ...options, style: 'currency', currency }))
+    } catch {
+      cache.set(currency, null)
+    }
+  }
+  return cache.get(currency) ?? null
+}
 
 const timeFormat = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
@@ -53,7 +61,8 @@ export function formatChange(changePercent: number | null): string {
 }
 
 export function formatPrice(price: number, currency: Currency): string {
-  return priceFormats[currency].format(price)
+  const format = currencyFormat(priceFormats, currency, {})
+  return format ? format.format(price) : `${plainNumberFormat.format(price)} ${currency}`.trim()
 }
 
 export function formatWeight(weight: number): string {
@@ -61,7 +70,8 @@ export function formatWeight(weight: number): string {
 }
 
 export function formatMarketCap(marketCap: number, currency: Currency): string {
-  return marketCapFormats[currency].format(marketCap)
+  const format = currencyFormat(marketCapFormats, currency, { notation: 'compact', maximumFractionDigits: 1 })
+  return format ? format.format(marketCap) : `${plainCompactFormat.format(marketCap)} ${currency}`.trim()
 }
 
 export function formatTime(isoInstant: string): string {
