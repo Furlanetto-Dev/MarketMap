@@ -9,6 +9,11 @@ import type { Size } from './useElementSize'
 import type { Point, View } from './zoom'
 
 const MINIMAP_WIDTH = 168
+const MIN_VISIBLE_PX = 0.4
+
+function isVisibleAtMinimapScale(leaf: LaidOutNode, ratio: number): boolean {
+  return (leaf.x1 - leaf.x0) * ratio >= MIN_VISIBLE_PX && (leaf.y1 - leaf.y0) * ratio >= MIN_VISIBLE_PX
+}
 
 type MinimapProps = {
   baseLayout: LaidOutNode
@@ -27,7 +32,7 @@ export function Minimap({ baseLayout, size, view, period, onCenterOn }: MinimapP
     () =>
       baseLayout.leaves().map((leaf) => {
         const stock = leaf.data.stock
-        if (!stock) return null
+        if (!stock || !isVisibleAtMinimapScale(leaf, ratio)) return null
         return (
           <rect
             key={leaf.data.id}
