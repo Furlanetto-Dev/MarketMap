@@ -1,6 +1,7 @@
 import { totalSize } from '../shared/heatmap'
-import type { HeatmapSector, HeatmapSnapshot, HeatmapStock, Period, PeriodChange, QuoteSourceId } from '../shared/heatmap'
+import type { HeatmapSector, HeatmapStock, Period, PeriodChange, QuoteSourceId } from '../shared/heatmap'
 import { HISTORY_RANGES } from '../shared/heatmap'
+import type { B3Universe } from '../shared/universes'
 import type { IndexMember, Quote } from './market'
 import type { RangeBases } from './price-history'
 
@@ -13,7 +14,14 @@ export type HeatmapInputs = {
   fetchedAt: Date
 }
 
-type SectorEntry = { sector: string; stock: HeatmapStock }
+export type B3Snapshot = {
+  source: QuoteSourceId
+  fetchedAt: string
+  historyAvailable: boolean
+  universes: Record<B3Universe, HeatmapSector[]>
+}
+
+export type SectorEntry = { sector: string; stock: HeatmapStock }
 
 type StockSizing = { name: string; size: number; indexWeight: number | null }
 
@@ -47,7 +55,7 @@ function heatmapStock(ticker: string, quote: Quote, { name, size, indexWeight }:
   }
 }
 
-function groupedBySector(entries: SectorEntry[]): HeatmapSector[] {
+export function groupedBySector(entries: SectorEntry[]): HeatmapSector[] {
   const stocksBySector = new Map<string, HeatmapStock[]>()
   for (const { sector, stock } of entries) {
     const sectorStocks = stocksBySector.get(sector) ?? []
@@ -100,7 +108,7 @@ export function heatmapTickers(members: IndexMember[], quotes: Map<string, Quote
   return [...new Set([...members.map((member) => member.ticker), ...companyRepresentatives(quotes).map(([ticker]) => ticker)])]
 }
 
-export function buildHeatmap(inputs: HeatmapInputs): HeatmapSnapshot {
+export function buildHeatmap(inputs: HeatmapInputs): B3Snapshot {
   return {
     source: inputs.source,
     fetchedAt: inputs.fetchedAt.toISOString(),
