@@ -2,34 +2,11 @@ import { z } from 'zod'
 import { readJson, requestProvider } from './http'
 import type { Fetcher } from './http'
 import type { Quote } from './market'
+import { sectorName } from './sector-names'
 
 const PROVIDER_LABEL = 'brapi'
 const LIST_URL = 'https://brapi.dev/api/quote/list?type=stock&limit=2000'
 const REQUEST_TIMEOUT_MS = 30_000
-const OTHER_SECTOR = 'Outros'
-
-const SECTOR_NAMES: Record<string, string> = {
-  'Retail Trade': 'Varejo',
-  'Energy Minerals': 'Petróleo, gás e carvão',
-  'Health Services': 'Serviços de saúde',
-  Utilities: 'Utilidade pública',
-  Finance: 'Financeiro',
-  'Consumer Services': 'Serviços ao consumidor',
-  'Consumer Non-Durables': 'Consumo não duráveis',
-  'Non-Energy Minerals': 'Mineração',
-  'Commercial Services': 'Serviços comerciais',
-  'Distribution Services': 'Distribuição',
-  Transportation: 'Transporte',
-  'Technology Services': 'Serviços de tecnologia',
-  'Process Industries': 'Indústria de transformação',
-  Communications: 'Comunicações',
-  'Producer Manufacturing': 'Bens industriais',
-  'Electronic Technology': 'Tecnologia eletrônica',
-  'Industrial Services': 'Serviços industriais',
-  'Health Technology': 'Tecnologia em saúde',
-  'Consumer Durables': 'Consumo duráveis',
-}
-
 const FRACTIONAL_TICKER = /\d+F$/
 
 const listedStock = z.object({
@@ -44,11 +21,6 @@ const listedStock = z.object({
 })
 
 const listPage = z.object({ stocks: z.array(z.unknown()) })
-
-function sectorName(raw: string | null | undefined): string {
-  const trimmed = raw?.trim()
-  return (trimmed && SECTOR_NAMES[trimmed]) || OTHER_SECTOR
-}
 
 function isFractionalTicker(ticker: string): boolean {
   return FRACTIONAL_TICKER.test(ticker)
