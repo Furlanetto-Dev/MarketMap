@@ -327,6 +327,19 @@ describe('GET /api/heatmap', () => {
     expect(await response.json()).toMatchObject({ universe: 'nasdaq100', currency: 'USD' })
   })
 
+  test('charts Brazilian TradingView indexes from our B3 history', async () => {
+    const us = createTradingViewMarket({ fetch: fakeUpstream().fetch, now: () => new Date('2026-11-05T16:00:00Z') })
+    const b3History = {
+      lastClosesOnOrBefore: async () => new Map(),
+      firstCloses: async (tickers: string[]) => new Map(tickers.map((ticker) => [ticker, { date: '2026-10-01', close: 80 }])),
+      closesFrom: async () => [{ date: '2026-10-01', close: 80 }],
+    }
+    const app = createApp({ markets: createMarkets({ b3: unusedB3, b3History, tradingView: us, now: () => new Date('2026-11-05T16:00:00Z') }) })
+    expect(await (await app.request('/api/heatmap?universe=br-ibxl')).json()).toMatchObject({ chartAvailable: true })
+    const history = await (await app.request('/api/history/JPM?range=30d&universe=br-ibxl')).json()
+    expect(history.points[0]).toEqual({ date: '2026-10-01', close: 80 })
+  })
+
   test('rejects an unknown source', async () => {
     expect((await appWithUs().request('/api/heatmap?universe=lua')).status).toBe(400)
   })

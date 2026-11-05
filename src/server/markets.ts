@@ -1,6 +1,6 @@
 import { locateStock } from '../shared/heatmap'
 import type { HeatmapSnapshot, HistoryRange, StockHistory } from '../shared/heatmap'
-import { isB3Universe } from '../shared/universes'
+import { isB3Universe, universeInfo } from '../shared/universes'
 import type { B3Universe, Universe } from '../shared/universes'
 import { brazilMarketDateOf } from './dates'
 import type { HeatmapService } from './heatmap-service'
@@ -20,6 +20,10 @@ export type MarketsDependencies = {
   now?: () => Date
 }
 
+function isBrazilian(universe: Universe): boolean {
+  return universeInfo(universe).market === 'br'
+}
+
 export function createMarkets({ b3, b3History, tradingView, now = () => new Date() }: MarketsDependencies): Markets {
   async function b3Heatmap(universe: B3Universe): Promise<HeatmapSnapshot> {
     const snapshot = await b3.snapshot()
@@ -34,15 +38,24 @@ export function createMarkets({ b3, b3History, tradingView, now = () => new Date
     }
   }
 
-  async function b3StockHistory(universe: B3Universe, ticker: string, range: HistoryRange): Promise<StockHistory | null> {
+  async function tradingViewHeatmap(universe: Universe): Promise<HeatmapSnapshot> {
+    const snapshot = await tradingView.snapshot(universe)
+    return isBrazilian(universe) ? { ...snapshot, chartAvailable: b3History !== null } : snapshot
+  }
+
+  async function b3StockHistory(snapshot: HeatmapSnapshot, ticker: string, range: HistoryRange): Promise<StockHistory | null> {
     if (!b3History) throw new Error('histórico indisponível: configure DATABASE_URL')
-    const located = locateStock((await b3Heatmap(universe)).sectors, ticker)
+    const located = locateStock(snapshot.sectors, ticker)
     if (!located) return null
     return stockHistory(b3History, located.stock, range, brazilMarketDateOf(now()))
   }
 
   return {
-    heatmap: (universe) => (isB3Universe(universe) ? b3Heatmap(universe) : tradingView.snapshot(universe)),
-    history: (universe, ticker, range) => (isB3Universe(universe) ? b3StockHistory(universe, ticker, range) : tradingView.history(universe, ticker, range)),
+    heatmap: (universe) => (isB3Universe(universe) ? b3Heatmap(universe) : tradingViewHeatmap(universe)),
+    async history(universe, ticker, range) {
+      if (isB3Universe(universe)) return b3StockHistory(await b3Heatmap(universe), ticker, range)
+      if (isBrazilian(universe)) return b3StockHistory(await tradingView.snapshot(universe), ticker, range)
+      return tradingView.history(universe, ticker, range)
+    },
   }
 }
