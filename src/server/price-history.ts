@@ -51,9 +51,7 @@ function closeOf(point: HistoryPoint): number {
   return point.close
 }
 
-export async function stockHistory(history: PriceHistory, stock: HeatmapStock, range: HistoryRange, today: string): Promise<StockHistory> {
-  const base = (await rangeBasesFor(history, [stock.ticker], today)).get(stock.ticker)?.[range]
-  const closes = base ? await history.closesFrom(stock.ticker, base.date) : []
+function historyOf(stock: HeatmapStock, range: HistoryRange, closes: HistoryPoint[], today: string): StockHistory {
   const points = withLivePrice(closes, stock.price, today)
   const prices = points.map(closeOf)
   return {
@@ -63,4 +61,16 @@ export async function stockHistory(history: PriceHistory, stock: HeatmapStock, r
     low: prices.length > 0 ? Math.min(...prices) : null,
     high: prices.length > 0 ? Math.max(...prices) : null,
   }
+}
+
+export async function stockHistory(history: PriceHistory, stock: HeatmapStock, range: HistoryRange, today: string): Promise<StockHistory> {
+  const base = (await rangeBasesFor(history, [stock.ticker], today)).get(stock.ticker)?.[range]
+  const closes = base ? await history.closesFrom(stock.ticker, base.date) : []
+  return historyOf(stock, range, closes, today)
+}
+
+export function stockHistoryFromCloses(stock: HeatmapStock, range: HistoryRange, ascendingCloses: HistoryPoint[], today: string): StockHistory {
+  const baseDate = rangeBaseDate(range, today)
+  const baseIndex = baseDate === null ? 0 : Math.max(0, ascendingCloses.findLastIndex((point) => point.date <= baseDate))
+  return historyOf(stock, range, ascendingCloses.slice(baseIndex), today)
 }
