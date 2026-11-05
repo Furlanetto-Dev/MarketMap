@@ -45,6 +45,22 @@ export const historyWindows = pgTable('history_windows', {
   reliableFrom: date('reliable_from', { mode: 'string' }).notNull(),
 })
 
+export const usDailyCloses = pgTable(
+  'us_daily_closes',
+  {
+    ticker: text('ticker').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    close: numeric('close', { precision: 18, scale: 6, mode: 'number' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.ticker, table.date] })],
+)
+
+export const usHistorySyncs = pgTable('us_history_syncs', {
+  ticker: text('ticker').primaryKey(),
+  syncedOn: date('synced_on', { mode: 'string' }).notNull(),
+  syncedAt: timestamp('synced_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+})
+
 export const VISITOR_KINDS = ['web', 'discord'] as const
 
 export const visitors = pgTable(
