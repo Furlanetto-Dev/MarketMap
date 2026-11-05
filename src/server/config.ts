@@ -16,6 +16,7 @@ const envSchema = z.object({
   CLICKHOUSE_USER: optionalText,
   CLICKHOUSE_PASSWORD: optionalText,
   CLICKHOUSE_DATABASE: z.string().min(1).default('hypeinvest'),
+  API_DOCS: flag,
 })
 
 const env = envSchema.parse(process.env)
@@ -31,4 +32,5 @@ export const config = {
     env.CLICKHOUSE_URL && env.CLICKHOUSE_USER && env.CLICKHOUSE_PASSWORD
       ? { url: env.CLICKHOUSE_URL, user: env.CLICKHOUSE_USER, password: env.CLICKHOUSE_PASSWORD, database: env.CLICKHOUSE_DATABASE }
       : null,
+  apiDocs: env.API_DOCS,
 }

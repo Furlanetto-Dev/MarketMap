@@ -29,6 +29,8 @@ export type Universe = string
 
 export const DEFAULT_UNIVERSE: Universe = 'b3'
 
+export const LEGACY_HISTORY_UNIVERSE: B3Universe = 'b3'
+
 export type SizeMeasure = 'index-weight' | 'market-cap'
 
 export type UniverseInfo = {

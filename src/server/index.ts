@@ -2,6 +2,7 @@ import { createAnalytics, disabledAnalytics } from './analytics/analytics'
 import { createClickHouse } from './analytics/clickhouse'
 import { bundledMigrations, migrateAnalytics } from './analytics/migrate'
 import { upstreamEventRow } from './analytics/upstream'
+import { API_DOCS_PATH } from './api-docs'
 import { createApp } from './app'
 import { startCloseRecorder } from './close-recorder'
 import { config } from './config'
@@ -48,6 +49,7 @@ const app = createApp({
   discord: config.discord ? { credentials: config.discord } : null,
   analytics,
   trustedProxyHops: config.trustedProxyHops,
+  apiDocs: config.apiDocs,
 })
 
 process.on('SIGTERM', () => {
@@ -60,4 +62,5 @@ const quotesDescription = config.fakeQuotes ? 'simuladas' : `brapi ${config.brap
 const historyDescription = history ? 'histórico no Postgres' : 'sem histórico (DATABASE_URL vazia)'
 const discordDescription = config.discord ? 'login com Discord ativo' : 'login com Discord desligado'
 const analyticsDescription = clickhouse ? 'analytics no ClickHouse' : 'analytics desligado'
-console.log(`API no ar em ${server.url} (cotações ${quotesDescription}; ${historyDescription}; ${discordDescription}; ${analyticsDescription})`)
+const docsDescription = config.apiDocs ? `Swagger em ${new URL(API_DOCS_PATH, server.url)}` : 'Swagger desligado'
+console.log(`API no ar em ${server.url} (cotações ${quotesDescription}; ${historyDescription}; ${discordDescription}; ${analyticsDescription}; ${docsDescription})`)

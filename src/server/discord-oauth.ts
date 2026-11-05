@@ -16,6 +16,15 @@ export type DiscordIdentity = {
   guildNick: string | null
 }
 
+export const discordTokenRequestSchema = z.object({
+  code: z.string().min(1),
+  guildId: z
+    .string()
+    .regex(/^\d{5,25}$/)
+    .nullish(),
+  sessionId: z.uuid().nullish(),
+})
+
 const tokenResponse = z.object({ access_token: z.string().min(1) })
 
 const discordUser = z.object({

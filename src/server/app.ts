@@ -1,18 +1,19 @@
+import { swaggerUI } from '@hono/swagger-ui'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getConnInfo, serveStatic } from 'hono/bun'
 import { compress } from 'hono/compress'
-import { z } from 'zod'
 import { EVENTS_PATH, SESSION_HEADER, SURFACE_HEADER, isSurface } from '../shared/analytics'
 import { isHistoryRange } from '../shared/heatmap'
-import { DEFAULT_UNIVERSE, isUniverse } from '../shared/universes'
+import { DEFAULT_UNIVERSE, LEGACY_HISTORY_UNIVERSE, isUniverse } from '../shared/universes'
 import { disabledAnalytics } from './analytics/analytics'
 import type { Analytics } from './analytics/analytics'
 import { MAX_EVENT_BATCH_BYTES, eventBatchSchema, eventRowsOf } from './analytics/event-batch'
 import { NO_SESSION_ID, emptyEventRow } from './analytics/rows'
 import type { EventRow, HttpRequestRow } from './analytics/rows'
+import { API_DOCS_PATH, OPENAPI_PATH, openApiDocument } from './api-docs'
 import { clientIpOf } from './client-ip'
-import { exchangeDiscordCode, fetchDiscordIdentity } from './discord-oauth'
+import { discordTokenRequestSchema, exchangeDiscordCode, fetchDiscordIdentity } from './discord-oauth'
 import type { DiscordCredentials, DiscordIdentity } from './discord-oauth'
 import { defaultFetcher, messageOf } from './http'
 import type { Fetcher } from './http'
@@ -23,16 +24,6 @@ const BUILT_WEB_ROOT = './dist'
 const SESSION_ID = /^[0-9a-f-]{36}$/i
 const MAX_LOGGED_QUERY_LENGTH = 500
 const DURATION_DECIMALS = 100
-const LEGACY_HISTORY_UNIVERSE = 'b3'
-
-const discordTokenRequest = z.object({
-  code: z.string().min(1),
-  guildId: z
-    .string()
-    .regex(/^\d{5,25}$/)
-    .nullish(),
-  sessionId: z.uuid().nullish(),
-})
 
 export type DiscordSignIn = { credentials: DiscordCredentials; fetch?: Fetcher }
 
@@ -42,6 +33,7 @@ export type AppDependencies = {
   discord?: DiscordSignIn | null
   analytics?: Analytics
   trustedProxyHops?: number
+  apiDocs?: boolean
   now?: () => Date
 }
 
@@ -81,6 +73,7 @@ export function createApp({
   discord = null,
   analytics = disabledAnalytics,
   trustedProxyHops = 0,
+  apiDocs = false,
   now = () => new Date(),
 }: AppDependencies): Hono {
   const app = new Hono()
@@ -187,7 +180,7 @@ export function createApp({
 
   app.post('/api/discord/token', async (c) => {
     if (!discord) return c.json({ error: 'login com Discord não configurado' }, 503)
-    const request = discordTokenRequest.safeParse(await c.req.json().catch(() => null))
+    const request = discordTokenRequestSchema.safeParse(await c.req.json().catch(() => null))
     if (!request.success) return c.json({ error: 'pedido inválido' }, 400)
     const fetcher = discord.fetch ?? defaultFetcher()
     try {
@@ -202,6 +195,12 @@ export function createApp({
       return c.json({ error: messageOf(error) }, 502)
     }
   })
+
+  if (apiDocs) {
+    const document = openApiDocument()
+    app.get(OPENAPI_PATH, (c) => c.json(document))
+    app.get(API_DOCS_PATH, swaggerUI({ url: OPENAPI_PATH, title: document.info.title }))
+  }
 
   app.all('/api/*', (c) => c.json({ error: 'rota não encontrada' }, 404))
   app.use('/*', serveStatic({ root: BUILT_WEB_ROOT }))
