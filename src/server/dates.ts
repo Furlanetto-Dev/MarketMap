@@ -1,22 +1,31 @@
 import type { HistoryRange } from '../shared/heatmap'
 
 const B3_TIME_ZONE = 'America/Sao_Paulo'
+const NEW_YORK_TIME_ZONE = 'America/New_York'
 const MILLISECONDS_PER_DAY = 86_400_000
 
-const brazilMarketDateFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: B3_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
+function isoDateFormat(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+}
+
+const brazilMarketDateFormat = isoDateFormat(B3_TIME_ZONE)
+const usMarketDateFormat = isoDateFormat(NEW_YORK_TIME_ZONE)
+
+function isoDateIn(format: Intl.DateTimeFormat, instant: Date): string {
+  const parts = Object.fromEntries(format.formatToParts(instant).map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
 
 function utcMidnight(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`)
 }
 
 export function brazilMarketDateOf(instant: Date): string {
-  const parts = Object.fromEntries(brazilMarketDateFormat.formatToParts(instant).map((part) => [part.type, part.value]))
-  return `${parts.year}-${parts.month}-${parts.day}`
+  return isoDateIn(brazilMarketDateFormat, instant)
+}
+
+export function usMarketDateOf(instant: Date): string {
+  return isoDateIn(usMarketDateFormat, instant)
 }
 
 export function addDays(isoDate: string, days: number): string {
