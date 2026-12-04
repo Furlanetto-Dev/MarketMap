@@ -3,8 +3,8 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import type { Sql } from 'postgres'
-import { EnvService } from '../config/env.service'
-import { databaseSchema } from './database.schema'
+import { EnvService } from '@/config/env.service'
+import { databaseSchema } from '@/database/database.schema'
 
 const MAX_CONNECTIONS = 5
 const SHUTDOWN_TIMEOUT_SECONDS = 5

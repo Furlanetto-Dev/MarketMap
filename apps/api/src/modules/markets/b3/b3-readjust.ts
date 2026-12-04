@@ -1,9 +1,9 @@
 import { asc, eq, sql } from 'drizzle-orm'
-import { addDays } from '../../../common/time/dates'
-import { b3ShareEvents, dailyCloses, historyWindows, shareAdjustments } from '../../../database/database.schema'
-import type { Database } from '../../../database/database.service'
-import { reliableHistoryStart, resolveShareAdjustments } from './share-adjustments'
-import type { InferenceContext, ShareAdjustment } from './share-adjustments'
+import { addDays } from '@/common/time/dates'
+import { b3ShareEvents, dailyCloses, historyWindows, shareAdjustments } from '@/database/database.schema'
+import type { Database } from '@/database/database.service'
+import { reliableHistoryStart, resolveShareAdjustments } from '@/modules/markets/b3/share-adjustments'
+import type { InferenceContext, ShareAdjustment } from '@/modules/markets/b3/share-adjustments'
 
 const CONCURRENT_TICKERS = 4
 const SAME_MULTIPLIER_TOLERANCE = 1e-9

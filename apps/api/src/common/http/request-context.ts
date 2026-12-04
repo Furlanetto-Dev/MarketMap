@@ -1,6 +1,6 @@
 import { SESSION_HEADER, SURFACE_HEADER, isSurface } from '@hypeinvest/contracts'
 import type { FastifyRequest } from 'fastify'
-import { clientIpOf } from './client-ip'
+import { clientIpOf } from '@/common/http/client-ip'
 
 const SESSION_ID = /^[0-9a-f-]{36}$/i
 

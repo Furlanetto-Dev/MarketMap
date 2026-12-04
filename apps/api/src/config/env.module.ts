@@ -1,8 +1,8 @@
 import { Global, Module } from '@nestjs/common'
 import type { DynamicModule } from '@nestjs/common'
-import { parseEnv } from './env.schema'
-import type { AppEnv } from './env.schema'
-import { APP_ENV, EnvService } from './env.service'
+import { parseEnv } from '@/config/env.schema'
+import type { AppEnv } from '@/config/env.schema'
+import { APP_ENV, EnvService } from '@/config/env.service'
 
 @Global()
 @Module({})

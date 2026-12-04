@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { Point } from '../../features/heatmap/zoom'
+import type { Point } from '@/features/heatmap/zoom'
 
 export type ShortcutHandlers = {
   onEscape: () => void

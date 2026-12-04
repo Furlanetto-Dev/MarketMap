@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { EVENTS_PATH } from '@hypeinvest/contracts'
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import { afterEach, describe, expect, it } from 'vitest'
-import { OPENAPI_PATH, createNestApp } from '../src/bootstrap'
+import { OPENAPI_PATH, createNestApp } from '@/bootstrap'
 
 const EXPECTED_API_PATHS: Array<[string, 'get' | 'post']> = [
   ['/api/health', 'get'],

@@ -15,6 +15,11 @@ export default defineConfig(({ mode }) => {
   const { PORT } = devEnv.parse(loadEnv(mode, REPO_ROOT, ''))
   return {
     plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        '@': resolve(import.meta.dirname, 'src'),
+      },
+    },
     define: { __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, BUILD_TIMESTAMP_LENGTH)) },
     build: {
       outDir: resolve(REPO_ROOT, 'dist'),

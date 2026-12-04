@@ -1,4 +1,4 @@
-import type { FakeListing } from './fake-market'
+import type { FakeListing } from '@/modules/markets/b3/fake-market'
 
 export const FAKE_IBOVESPA: FakeListing[] = [
   { ticker: 'ALOS3', name: 'ALLOS', sector: 'Financeiro', weight: 0.479, price: 23.38 },

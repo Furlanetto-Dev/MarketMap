@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import type { Fetcher } from '../../../common/http/provider-http'
-import { readJson, requestProvider } from '../../../common/http/provider-http'
-import { numberFromBrazilianDecimal } from './b3-ibovespa.client'
+import type { Fetcher } from '@/common/http/provider-http'
+import { readJson, requestProvider } from '@/common/http/provider-http'
+import { numberFromBrazilianDecimal } from '@/modules/markets/b3/b3-ibovespa.client'
 
 const PROVIDER_LABEL = 'B3 (eventos em ações)'
 const SUPPLEMENT_URL = 'https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/'

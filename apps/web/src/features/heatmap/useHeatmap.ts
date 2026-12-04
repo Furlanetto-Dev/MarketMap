@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { HeatmapSnapshot } from '@hypeinvest/contracts/heatmap'
 import type { Universe } from '@hypeinvest/contracts/universes'
-import { track } from '../../shared/api/analytics'
-import { fetchJson, messageOf } from '../../shared/api/api'
+import { track } from '@/shared/api/analytics'
+import { fetchJson, messageOf } from '@/shared/api/api'
 
 const REFRESH_INTERVAL_MS = 60_000
 

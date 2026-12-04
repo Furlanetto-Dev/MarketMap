@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { addDays } from '../src/common/time/dates'
-import { issuerOfTicker, shareEventsOf, tickerOfIsin } from '../src/modules/markets/b3/b3-share-events.client'
-import { adjustedClose, reliableHistoryStart, resolveShareAdjustments } from '../src/modules/markets/b3/share-adjustments'
-import type { RawClose } from '../src/modules/markets/b3/share-adjustments'
+import { addDays } from '@/common/time/dates'
+import { issuerOfTicker, shareEventsOf, tickerOfIsin } from '@/modules/markets/b3/b3-share-events.client'
+import { adjustedClose, reliableHistoryStart, resolveShareAdjustments } from '@/modules/markets/b3/share-adjustments'
+import type { RawClose } from '@/modules/markets/b3/share-adjustments'
 
 const NORMAL_VOLUME = 1_000_000
 

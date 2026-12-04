@@ -1,7 +1,7 @@
-import { b3ShareEvents } from './database.schema'
-import type { B3ShareEventRow } from './database.schema'
-import type { Database } from './database.service'
-import { SHARE_EVENTS_SEED_FILE, SHARE_EVENTS_SEED_HEADER, seedRows, shareEventSeedRowOf } from './seed-file'
+import { b3ShareEvents } from '@/database/database.schema'
+import type { B3ShareEventRow } from '@/database/database.schema'
+import type { Database } from '@/database/database.service'
+import { SHARE_EVENTS_SEED_FILE, SHARE_EVENTS_SEED_HEADER, seedRows, shareEventSeedRowOf } from '@/database/seed-file'
 
 export async function replaceB3ShareEvents(db: Database): Promise<number> {
   const rows: B3ShareEventRow[] = []

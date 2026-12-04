@@ -1,13 +1,13 @@
 import { BadGatewayException, BadRequestException, Inject, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common'
-import type { Fetcher } from '../../common/http/provider-http'
-import { defaultFetcher, messageOf } from '../../common/http/provider-http'
-import { EnvService } from '../../config/env.service'
-import { NO_SESSION_ID, emptyEventRow } from '../analytics/analytics.rows'
-import type { EventRow } from '../analytics/analytics.rows'
-import { AnalyticsService } from '../analytics/analytics.service'
-import { VisitorsService } from '../visitors/visitors.service'
-import { discordTokenRequestSchema, exchangeDiscordCode, fetchDiscordIdentity } from './discord-oauth.client'
-import type { DiscordIdentity } from './discord-oauth.client'
+import type { Fetcher } from '@/common/http/provider-http'
+import { defaultFetcher, messageOf } from '@/common/http/provider-http'
+import { EnvService } from '@/config/env.service'
+import { NO_SESSION_ID, emptyEventRow } from '@/modules/analytics/analytics.rows'
+import type { EventRow } from '@/modules/analytics/analytics.rows'
+import { AnalyticsService } from '@/modules/analytics/analytics.service'
+import { VisitorsService } from '@/modules/visitors/visitors.service'
+import { discordTokenRequestSchema, exchangeDiscordCode, fetchDiscordIdentity } from '@/modules/discord/discord-oauth.client'
+import type { DiscordIdentity } from '@/modules/discord/discord-oauth.client'
 
 export const DISCORD_FETCHER = Symbol('DISCORD_FETCHER')
 

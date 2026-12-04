@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import type { Fetcher } from '../../../common/http/provider-http'
-import { readJson, requestProvider } from '../../../common/http/provider-http'
-import type { IndexMember } from './b3.types'
+import type { Fetcher } from '@/common/http/provider-http'
+import { readJson, requestProvider } from '@/common/http/provider-http'
+import type { IndexMember } from '@/modules/markets/b3/b3.types'
 
 const PROVIDER_LABEL = 'B3 (carteira do Ibovespa)'
 const PORTFOLIO_URL = 'https://sistemaswebb3-listados.b3.com.br/indexProxy/indexCall/GetPortfolioDay/'

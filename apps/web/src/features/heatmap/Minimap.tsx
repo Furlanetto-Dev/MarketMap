@@ -2,11 +2,11 @@ import { useMemo, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { changeFor } from '@hypeinvest/contracts/heatmap'
 import type { Period } from '@hypeinvest/contracts/heatmap'
-import { track } from '../../shared/api/analytics'
-import { colorForChange } from './colors'
-import type { LaidOutNode } from './treemap-layout'
-import type { Size } from '../../shared/hooks/useElementSize'
-import type { Point, View } from './zoom'
+import { track } from '@/shared/api/analytics'
+import { colorForChange } from '@/features/heatmap/colors'
+import type { LaidOutNode } from '@/features/heatmap/treemap-layout'
+import type { Size } from '@/shared/hooks/useElementSize'
+import type { Point, View } from '@/features/heatmap/zoom'
 
 const MINIMAP_WIDTH = 168
 const MIN_VISIBLE_PX = 0.4

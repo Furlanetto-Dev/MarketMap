@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { sql } from 'drizzle-orm'
-import { visitors } from '../../database/database.schema'
-import type { VisitorRow } from '../../database/database.schema'
-import { DatabaseService } from '../../database/database.service'
-import type { DiscordVisit, VisitorStore, WebVisit } from './visitors.types'
+import { visitors } from '@/database/database.schema'
+import type { VisitorRow } from '@/database/database.schema'
+import { DatabaseService } from '@/database/database.service'
+import type { DiscordVisit, VisitorStore, WebVisit } from '@/modules/visitors/visitors.types'
 
 const MAX_USER_AGENT_LENGTH = 512
 

@@ -1,5 +1,5 @@
-import { sessionId } from '../../shared/api/analytics'
-import { postJson } from '../../shared/api/api'
+import { sessionId } from '@/shared/api/analytics'
+import { postJson } from '@/shared/api/api'
 
 export async function signInWithDiscord(clientId: string): Promise<void> {
   const { DiscordSDK } = await import('@discord/embedded-app-sdk')

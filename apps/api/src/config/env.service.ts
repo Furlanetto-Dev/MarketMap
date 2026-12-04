@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import type { AppEnv } from './env.schema'
+import type { AppEnv } from '@/config/env.schema'
 
 export const APP_ENV = Symbol('APP_ENV')
 

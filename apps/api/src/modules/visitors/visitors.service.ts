@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
-import { messageOf } from '../../common/http/provider-http'
-import { VisitorsRepository } from './visitors.repository'
-import { VISITOR_STORE } from './visitors.types'
-import type { DiscordVisit, VisitorStore, WebVisit } from './visitors.types'
+import { messageOf } from '@/common/http/provider-http'
+import { VisitorsRepository } from '@/modules/visitors/visitors.repository'
+import { VISITOR_STORE } from '@/modules/visitors/visitors.types'
+import type { DiscordVisit, VisitorStore, WebVisit } from '@/modules/visitors/visitors.types'
 
 @Injectable()
 export class VisitorsService {

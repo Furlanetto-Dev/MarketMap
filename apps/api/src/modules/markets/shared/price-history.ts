@@ -1,6 +1,6 @@
 import { HISTORY_RANGES } from '@hypeinvest/contracts'
 import type { HeatmapStock, HistoryPoint, HistoryRange, StockHistory } from '@hypeinvest/contracts'
-import { isWeekday, rangeBaseDate } from '../../../common/time/dates'
+import { isWeekday, rangeBaseDate } from '@/common/time/dates'
 
 export type PriceHistory = {
   lastClosesOnOrBefore(tickers: string[], date: string): Promise<Map<string, HistoryPoint>>

@@ -1,8 +1,8 @@
 import { EVENTS_PATH } from '@hypeinvest/contracts'
 import type { FastifyInstance } from 'fastify'
-import { refererOf, requestIpOf, sessionIdOf, surfaceOf, userAgentOf } from '../../common/http/request-context'
-import type { EnvService } from '../../config/env.service'
-import type { AnalyticsService } from './analytics.service'
+import { refererOf, requestIpOf, sessionIdOf, surfaceOf, userAgentOf } from '@/common/http/request-context'
+import type { EnvService } from '@/config/env.service'
+import type { AnalyticsService } from '@/modules/analytics/analytics.service'
 
 const MAX_LOGGED_QUERY_LENGTH = 500
 const DURATION_DECIMALS = 100

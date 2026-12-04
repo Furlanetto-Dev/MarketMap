@@ -4,6 +4,9 @@
     "lib": ["ES2023"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "paths": {
+      "@contracts/*": ["./src/*"]
+    },
     "rootDir": "./src",
     "outDir": "./dist",
     "declaration": true,

@@ -1,9 +1,9 @@
 import { Controller, HttpCode, HttpStatus, Inject, Post, Req } from '@nestjs/common'
 import { ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 import type { FastifyRequest } from 'fastify'
-import { requestIpOf, userAgentOf } from '../../common/http/request-context'
-import { EnvService } from '../../config/env.service'
-import { VisitorsService } from './visitors.service'
+import { requestIpOf, userAgentOf } from '@/common/http/request-context'
+import { EnvService } from '@/config/env.service'
+import { VisitorsService } from '@/modules/visitors/visitors.service'
 
 @ApiTags('Analytics')
 @Controller('api/visits')

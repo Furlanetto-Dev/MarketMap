@@ -4,10 +4,10 @@ import { FastifyAdapter } from '@nestjs/platform-fastify'
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import { Test } from '@nestjs/testing'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AppModule } from '../src/app.module'
-import { API_DOCS_PATH, OPENAPI_PATH, createNestApp } from '../src/bootstrap'
-import { clientIpOf } from '../src/common/http/client-ip'
-import { parseEnv } from '../src/config/env.schema'
+import { AppModule } from '@/app.module'
+import { API_DOCS_PATH, OPENAPI_PATH, createNestApp } from '@/bootstrap'
+import { clientIpOf } from '@/common/http/client-ip'
+import { parseEnv } from '@/config/env.schema'
 
 @Controller('api/_test')
 class ProbeController {

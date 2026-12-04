@@ -1,8 +1,8 @@
 import { Controller, Get, Inject } from '@nestjs/common'
 import { ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger'
 import { SkipThrottle } from '@nestjs/throttler'
-import { HealthService } from './health.service'
-import type { HealthReport } from './health.service'
+import { HealthService } from '@/modules/health/health.service'
+import type { HealthReport } from '@/modules/health/health.service'
 
 @ApiTags('Saúde')
 @SkipThrottle()

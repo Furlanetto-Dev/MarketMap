@@ -1,4 +1,4 @@
-import { analyticsHeaders } from './analytics'
+import { analyticsHeaders } from '@/shared/api/analytics'
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

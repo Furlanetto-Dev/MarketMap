@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common'
-import { messageOf } from '../../../common/http/provider-http'
+import { messageOf } from '@/common/http/provider-http'
 
 const DEFAULT_MAX_ROWS = 500
 const DEFAULT_FLUSH_INTERVAL_MS = 3_000

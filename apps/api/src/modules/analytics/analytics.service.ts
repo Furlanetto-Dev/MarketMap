@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common'
-import { messageOf } from '../../common/http/provider-http'
-import { EnvService } from '../../config/env.service'
-import type { EventRow, HttpRequestRow, UpstreamReport } from './analytics.rows'
-import { upstreamEventRow } from './analytics.rows'
-import { createBatchedWriter } from './clickhouse/batched-writer'
-import type { BatchedWriter } from './clickhouse/batched-writer'
-import { createClickHouseClient } from './clickhouse/clickhouse.client'
-import type { ClickHouseClient } from './clickhouse/clickhouse.client'
-import { bundledMigrations, migrateAnalytics } from './clickhouse/clickhouse.migrator'
+import { messageOf } from '@/common/http/provider-http'
+import { EnvService } from '@/config/env.service'
+import type { EventRow, HttpRequestRow, UpstreamReport } from '@/modules/analytics/analytics.rows'
+import { upstreamEventRow } from '@/modules/analytics/analytics.rows'
+import { createBatchedWriter } from '@/modules/analytics/clickhouse/batched-writer'
+import type { BatchedWriter } from '@/modules/analytics/clickhouse/batched-writer'
+import { createClickHouseClient } from '@/modules/analytics/clickhouse/clickhouse.client'
+import type { ClickHouseClient } from '@/modules/analytics/clickhouse/clickhouse.client'
+import { bundledMigrations, migrateAnalytics } from '@/modules/analytics/clickhouse/clickhouse.migrator'
 
 export const ANALYTICS_SINK = Symbol('ANALYTICS_SINK')
 

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
-import { parseEnv } from '../config/env.schema'
-import { connectDatabase, requireDatabaseUrl } from './database.client'
+import { parseEnv } from '@/config/env.schema'
+import { connectDatabase, requireDatabaseUrl } from '@/database/database.client'
 
 const MIGRATIONS_FOLDER = resolve(__dirname, '../../../../drizzle')
 

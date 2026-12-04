@@ -1,7 +1,7 @@
 import { hierarchy, treemap, treemapSquarify } from 'd3-hierarchy'
 import type { HierarchyRectangularNode } from 'd3-hierarchy'
 import type { HeatmapSector, HeatmapStock } from '@hypeinvest/contracts/heatmap'
-import type { Size } from '../../shared/hooks/useElementSize'
+import type { Size } from '@/shared/hooks/useElementSize'
 
 const SECTOR_HEADER_HEIGHT = 20
 const SECTOR_GAP = 4

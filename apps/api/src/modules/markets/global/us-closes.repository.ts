@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { HistoryPoint } from '@hypeinvest/contracts'
 import { asc, eq, sql } from 'drizzle-orm'
-import { usDailyCloses, usHistorySyncs } from '../../../database/database.schema'
-import { DatabaseService } from '../../../database/database.service'
-import type { SaveCloses, UsCloseStore } from './us-closes.store'
+import { usDailyCloses, usHistorySyncs } from '@/database/database.schema'
+import { DatabaseService } from '@/database/database.service'
+import type { SaveCloses, UsCloseStore } from '@/modules/markets/global/us-closes.store'
 
 const INSERT_BATCH_ROWS = 5_000
 

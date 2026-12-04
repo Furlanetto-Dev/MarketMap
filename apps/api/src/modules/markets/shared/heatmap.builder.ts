@@ -1,7 +1,7 @@
 import { HISTORY_RANGES, totalSize } from '@hypeinvest/contracts'
 import type { B3Universe, HeatmapSector, HeatmapStock, Period, PeriodChange, QuoteSourceId } from '@hypeinvest/contracts'
-import type { IndexMember, Quote } from '../b3/b3.types'
-import type { RangeBases } from './price-history'
+import type { IndexMember, Quote } from '@/modules/markets/b3/b3.types'
+import type { RangeBases } from '@/modules/markets/shared/price-history'
 
 export type HeatmapInputs = {
   members: IndexMember[]

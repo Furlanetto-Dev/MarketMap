@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common'
-import { API_DOCS_PATH, createNestApp } from './bootstrap'
-import { EnvService } from './config/env.service'
+import { API_DOCS_PATH, createNestApp } from '@/bootstrap'
+import { EnvService } from '@/config/env.service'
 
 async function main(): Promise<void> {
   const logger = new Logger('Bootstrap')

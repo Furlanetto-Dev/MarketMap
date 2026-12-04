@@ -17,7 +17,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger'
-import { MarketsService } from './markets.service'
+import { MarketsService } from '@/modules/markets/markets.service'
 
 @ApiTags('Mercado')
 @Controller('api')

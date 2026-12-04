@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common'
 import { z } from 'zod'
-import type { Fetcher } from '../../common/http/provider-http'
-import { messageOf, readJson, requestProvider } from '../../common/http/provider-http'
+import type { Fetcher } from '@/common/http/provider-http'
+import { messageOf, readJson, requestProvider } from '@/common/http/provider-http'
 
 const PROVIDER_LABEL = 'Discord'
 const DISCORD_API = 'https://discord.com/api'

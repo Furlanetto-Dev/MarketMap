@@ -2,9 +2,9 @@ import { createReadStream } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createGunzip } from 'node:zlib'
-import { SHARE_EVENT_KINDS } from '../modules/markets/b3/b3-share-events.client'
-import type { ShareEventKind, TickerShareEvent } from '../modules/markets/b3/b3-share-events.client'
-import type { B3ShareEventRow, DailyCloseRow } from './database.schema'
+import { SHARE_EVENT_KINDS } from '@/modules/markets/b3/b3-share-events.client'
+import type { ShareEventKind, TickerShareEvent } from '@/modules/markets/b3/b3-share-events.client'
+import type { B3ShareEventRow, DailyCloseRow } from '@/database/database.schema'
 
 const SEED_DIRECTORY = resolve(__dirname, '../../../../seed')
 

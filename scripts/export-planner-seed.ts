@@ -1,12 +1,17 @@
 import { Database } from 'bun:sqlite'
 import { resolve } from 'node:path'
-import { addYears, brazilMarketDateOf } from '../apps/api/src/common/time/dates'
-import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedLine } from '../apps/api/src/database/seed-file'
+import { addYears, brazilMarketDateOf } from '@/common/time/dates'
+import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedLine } from '@/database/seed-file'
 
 const PLANNER_DATABASE_PATH = resolve(import.meta.dir, '../../../planner/apps/api/planner.db')
 const TRADED_SINCE = addYears(brazilMarketDateOf(new Date()), -1)
 
-type PlannerClose = { ticker: string; date: string; close: string; financial_volume: string | null }
+type PlannerClose = {
+  ticker: string
+  date: string
+  close: string
+  financial_volume: string | null
+}
 
 const planner = new Database(PLANNER_DATABASE_PATH, { readonly: true })
 const closes = planner.query<PlannerClose, [string]>(`

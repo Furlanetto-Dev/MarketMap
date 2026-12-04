@@ -2,9 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { marketInfo, universeInfo } from '@hypeinvest/contracts/universes'
 import type { Universe } from '@hypeinvest/contracts/universes'
-import { track } from '../../shared/api/analytics'
-import { Flag } from './Flag'
-import { groupedByMarket, matchingSources } from './source-search'
+import { track } from '@/shared/api/analytics'
+import { Flag } from '@/features/source-picker/Flag'
+import { groupedByMarket, matchingSources } from '@/features/source-picker/source-search'
 
 const SEARCH_REPORT_DELAY_MS = 800
 const POPOVER_BOTTOM_MARGIN_PX = 12

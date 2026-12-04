@@ -1,4 +1,4 @@
-import { WORLD_COUNTRIES, WORLD_SOURCES } from './world-sources.js'
+import { WORLD_COUNTRIES, WORLD_SOURCES } from '@contracts/world-sources.js'
 
 export type Market = string
 

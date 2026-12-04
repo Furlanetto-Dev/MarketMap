@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { HistoryRange, StockHistory } from '@hypeinvest/contracts/heatmap'
 import type { Universe } from '@hypeinvest/contracts/universes'
-import { track } from '../../shared/api/analytics'
-import { fetchJson, messageOf } from '../../shared/api/api'
+import { track } from '@/shared/api/analytics'
+import { fetchJson, messageOf } from '@/shared/api/api'
 
 export type StockHistoryState =
   | { status: 'loading' }

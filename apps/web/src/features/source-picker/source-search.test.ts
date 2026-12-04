@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { UNIVERSE_CATALOG, marketInfo } from '@hypeinvest/contracts/universes'
-import { groupedByMarket, matchingSources } from './source-search'
+import { groupedByMarket, matchingSources } from '@/features/source-picker/source-search'
 
 function idsFor(query: string): string[] {
   return matchingSources(query).map((source) => source.id)

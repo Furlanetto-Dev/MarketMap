@@ -1,6 +1,6 @@
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
-import { DatabaseService } from '../../database/database.service'
-import type { DatabaseStatus } from '../../database/database.service'
+import { DatabaseService } from '@/database/database.service'
+import type { DatabaseStatus } from '@/database/database.service'
 
 export type HealthReport = {
   status: 'ok'

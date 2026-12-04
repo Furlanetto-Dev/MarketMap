@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common'
-import { messageOf } from '../http/provider-http'
+import { messageOf } from '@/common/http/provider-http'
 
 export type RefreshingCacheOptions<T> = {
   label: string

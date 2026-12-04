@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import { databaseSchema } from './database.schema'
-import type { Database } from './database.service'
+import { databaseSchema } from '@/database/database.schema'
+import type { Database } from '@/database/database.service'
 
 const MAX_CONNECTIONS = 5
 

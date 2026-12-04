@@ -1,12 +1,12 @@
 import { sql } from 'drizzle-orm'
-import { parseEnv } from '../apps/api/src/config/env.schema'
-import { connectDatabase, requireDatabaseUrl } from '../apps/api/src/database/database.client'
-import { dailyCloses } from '../apps/api/src/database/database.schema'
-import type { DailyCloseRow } from '../apps/api/src/database/database.schema'
-import type { Database } from '../apps/api/src/database/database.service'
-import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedRowOf, seedRows } from '../apps/api/src/database/seed-file'
-import { replaceB3ShareEvents } from '../apps/api/src/database/share-events'
-import { readjustShareHistory } from '../apps/api/src/modules/markets/b3/b3-readjust'
+import { parseEnv } from '@/config/env.schema'
+import { connectDatabase, requireDatabaseUrl } from '@/database/database.client'
+import { dailyCloses } from '@/database/database.schema'
+import type { DailyCloseRow } from '@/database/database.schema'
+import type { Database } from '@/database/database.service'
+import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedRowOf, seedRows } from '@/database/seed-file'
+import { replaceB3ShareEvents } from '@/database/share-events'
+import { readjustShareHistory } from '@/modules/markets/b3/b3-readjust'
 
 const BATCH_SIZE = 5_000
 

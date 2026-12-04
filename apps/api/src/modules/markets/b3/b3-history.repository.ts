@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { HistoryPoint } from '@hypeinvest/contracts'
 import { and, asc, desc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm'
-import { dailyCloses, historyWindows } from '../../../database/database.schema'
-import { DatabaseService } from '../../../database/database.service'
-import type { PriceHistory } from '../shared/price-history'
-import { readjustShareHistory, tickersWithRecentJumps } from './b3-readjust'
-import type { DailyCloseWriter, TickerClose } from './b3.types'
+import { dailyCloses, historyWindows } from '@/database/database.schema'
+import { DatabaseService } from '@/database/database.service'
+import type { PriceHistory } from '@/modules/markets/shared/price-history'
+import { readjustShareHistory, tickersWithRecentJumps } from '@/modules/markets/b3/b3-readjust'
+import type { DailyCloseWriter, TickerClose } from '@/modules/markets/b3/b3.types'
 
 const pointColumns = { ticker: dailyCloses.ticker, date: dailyCloses.date, close: dailyCloses.adjustedClose }
 

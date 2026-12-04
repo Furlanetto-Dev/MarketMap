@@ -1,7 +1,7 @@
 import type { HistoryPoint } from '@hypeinvest/contracts'
 import { z } from 'zod'
-import type { Fetcher } from '../../../common/http/provider-http'
-import { readJson, requestProvider } from '../../../common/http/provider-http'
+import type { Fetcher } from '@/common/http/provider-http'
+import { readJson, requestProvider } from '@/common/http/provider-http'
 
 export const NASDAQ_PROVIDER = 'nasdaq'
 

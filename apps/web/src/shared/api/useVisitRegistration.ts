@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
-import { analyticsHeaders, track } from './analytics'
-import { fetchJson, messageOf } from './api'
-import { signInWithDiscord } from '../../features/discord/discord'
-import { isInsideDiscord } from '../../features/discord/launch'
+import { analyticsHeaders, track } from '@/shared/api/analytics'
+import { fetchJson, messageOf } from '@/shared/api/api'
+import { signInWithDiscord } from '@/features/discord/discord'
+import { isInsideDiscord } from '@/features/discord/launch'
 
 type ClientConfig = { discordClientId: string | null }
 

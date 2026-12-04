@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import type { ClickHouseClient } from './clickhouse.client'
+import type { ClickHouseClient } from '@/modules/analytics/clickhouse/clickhouse.client'
 
 const MIGRATIONS_FOLDER = resolve(__dirname, 'migrations')
 const MIGRATIONS_TABLE = '_migrations'

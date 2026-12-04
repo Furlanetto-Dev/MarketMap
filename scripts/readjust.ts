@@ -1,7 +1,7 @@
-import { parseEnv } from '../apps/api/src/config/env.schema'
-import { connectDatabase, requireDatabaseUrl } from '../apps/api/src/database/database.client'
-import { replaceB3ShareEvents } from '../apps/api/src/database/share-events'
-import { readjustShareHistory } from '../apps/api/src/modules/markets/b3/b3-readjust'
+import { parseEnv } from '@/config/env.schema'
+import { connectDatabase, requireDatabaseUrl } from '@/database/database.client'
+import { replaceB3ShareEvents } from '@/database/share-events'
+import { readjustShareHistory } from '@/modules/markets/b3/b3-readjust'
 
 async function main(): Promise<void> {
   const env = parseEnv(process.env)

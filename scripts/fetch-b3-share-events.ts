@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { defaultFetcher, messageOf } from '../apps/api/src/common/http/provider-http'
+import { defaultFetcher, messageOf } from '@/common/http/provider-http'
 import {
   CLOSES_SEED_FILE,
   CLOSES_SEED_HEADER,
@@ -9,9 +9,9 @@ import {
   closeSeedRowOf,
   seedRows,
   shareEventSeedLine,
-} from '../apps/api/src/database/seed-file'
-import { fetchB3ShareEvents, issuerOfTicker } from '../apps/api/src/modules/markets/b3/b3-share-events.client'
-import type { TickerShareEvent } from '../apps/api/src/modules/markets/b3/b3-share-events.client'
+} from '@/database/seed-file'
+import { fetchB3ShareEvents, issuerOfTicker } from '@/modules/markets/b3/b3-share-events.client'
+import type { TickerShareEvent } from '@/modules/markets/b3/b3-share-events.client'
 
 const PAUSE_BETWEEN_REQUESTS_MS = 250
 const ATTEMPTS_PER_ISSUER = 2
@@ -57,11 +57,7 @@ async function main(): Promise<void> {
     await delay(PAUSE_BETWEEN_REQUESTS_MS)
   }
 
-  await writeFile(
-    SHARE_EVENTS_SEED_FILE,
-    `${[SHARE_EVENTS_SEED_HEADER, ...events.sort(byTickerThenDate).map(shareEventSeedLine)].join('\n')}\n`,
-    'utf8',
-  )
+  await writeFile(SHARE_EVENTS_SEED_FILE, `${[SHARE_EVENTS_SEED_HEADER, ...events.sort(byTickerThenDate).map(shareEventSeedLine)].join('\n')}\n`, 'utf8')
   console.log(`${events.length} eventos de ${issuers.length - failures.length}/${issuers.length} emissores gravados em ${SHARE_EVENTS_SEED_FILE}`)
   if (failures.length > 0) console.warn(`Emissores sem resposta: ${failures.join(', ')}`)
 }

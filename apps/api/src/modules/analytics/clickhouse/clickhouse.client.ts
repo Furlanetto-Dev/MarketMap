@@ -1,5 +1,5 @@
-import type { Fetcher } from '../../../common/http/provider-http'
-import { defaultFetcher, requestProvider } from '../../../common/http/provider-http'
+import type { Fetcher } from '@/common/http/provider-http'
+import { defaultFetcher, requestProvider } from '@/common/http/provider-http'
 
 const PROVIDER_LABEL = 'ClickHouse'
 const REQUEST_TIMEOUT_MS = 10_000

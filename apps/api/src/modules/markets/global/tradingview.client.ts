@@ -1,10 +1,10 @@
 import { WORLD_SOURCES, isUsUniverse } from '@hypeinvest/contracts'
 import type { Currency, HeatmapSector, HeatmapStock, Period, PeriodChange, Universe, UsUniverse } from '@hypeinvest/contracts'
 import { z } from 'zod'
-import type { Fetcher } from '../../../common/http/provider-http'
-import { readJson, requestProvider } from '../../../common/http/provider-http'
-import { sectorName } from '../../../common/market/sector-names'
-import { groupedBySector } from '../shared/heatmap.builder'
+import type { Fetcher } from '@/common/http/provider-http'
+import { readJson, requestProvider } from '@/common/http/provider-http'
+import { sectorName } from '@/common/market/sector-names'
+import { groupedBySector } from '@/modules/markets/shared/heatmap.builder'
 
 export const TRADINGVIEW_PROVIDER = 'tradingview'
 

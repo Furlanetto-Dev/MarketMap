@@ -8,9 +8,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger'
 import type { FastifyRequest } from 'fastify'
-import { requestIpOf, userAgentOf } from '../../common/http/request-context'
-import { EnvService } from '../../config/env.service'
-import { DiscordService } from './discord.service'
+import { requestIpOf, userAgentOf } from '@/common/http/request-context'
+import { EnvService } from '@/config/env.service'
+import { DiscordService } from '@/modules/discord/discord.service'
 
 @ApiTags('Discord')
 @Controller('api')

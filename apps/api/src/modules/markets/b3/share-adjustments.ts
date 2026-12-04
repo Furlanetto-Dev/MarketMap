@@ -1,4 +1,4 @@
-import { addDays } from '../../../common/time/dates'
+import { addDays } from '@/common/time/dates'
 
 export type RawClose = { date: string; close: number; financialVolume: number | null }
 

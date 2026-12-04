@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import type { Size } from '../../shared/hooks/useElementSize'
-import { IDENTITY_VIEW, MIN_SCALE, cameraMovedBy, clampedView, interpolatedView, viewCenteredOn, viewFocusing, zoomedAround } from './zoom'
-import type { Point, Rect, View } from './zoom'
+import type { Size } from '@/shared/hooks/useElementSize'
+import { IDENTITY_VIEW, MIN_SCALE, cameraMovedBy, clampedView, interpolatedView, viewCenteredOn, viewFocusing, zoomedAround } from '@/features/heatmap/zoom'
+import type { Point, Rect, View } from '@/features/heatmap/zoom'
 
 const WHEEL_ZOOM_SENSITIVITY = 0.0015
 const PINCH_ZOOM_SENSITIVITY = 0.01

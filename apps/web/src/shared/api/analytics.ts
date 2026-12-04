@@ -1,6 +1,6 @@
 import { EVENTS_PATH, SESSION_HEADER, SURFACE_HEADER } from '@hypeinvest/contracts/analytics'
 import type { ClientEvent, ClientEventName, EventBatch, EventContext, EventProperties, Surface } from '@hypeinvest/contracts/analytics'
-import { discordLaunch, isInsideDiscord } from '../../features/discord/launch'
+import { discordLaunch, isInsideDiscord } from '@/features/discord/launch'
 
 const FLUSH_INTERVAL_MS = 5_000
 const HEARTBEAT_INTERVAL_MS = 30_000

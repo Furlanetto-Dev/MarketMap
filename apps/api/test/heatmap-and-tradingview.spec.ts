@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { isWithinTradingWindow } from '../src/common/time/market-hours'
-import { numberFromBrazilianDecimal } from '../src/modules/markets/b3/b3-ibovespa.client'
-import { fetchBrapiQuotes } from '../src/modules/markets/b3/brapi-quotes.client'
-import { closesFromHistory } from '../src/modules/markets/global/nasdaq-history.client'
-import { sectorsFromScan } from '../src/modules/markets/global/tradingview.client'
-import { buildHeatmap } from '../src/modules/markets/shared/heatmap.builder'
+import { isWithinTradingWindow } from '@/common/time/market-hours'
+import { numberFromBrazilianDecimal } from '@/modules/markets/b3/b3-ibovespa.client'
+import { fetchBrapiQuotes } from '@/modules/markets/b3/brapi-quotes.client'
+import { closesFromHistory } from '@/modules/markets/global/nasdaq-history.client'
+import { sectorsFromScan } from '@/modules/markets/global/tradingview.client'
+import { buildHeatmap } from '@/modules/markets/shared/heatmap.builder'
 
 describe('B3 & Global domain helpers', () => {
   it('groups B3 stocks by sector and keeps most traded class per company', () => {

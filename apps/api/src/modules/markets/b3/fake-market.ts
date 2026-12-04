@@ -1,5 +1,5 @@
-import type { MarketSource, Quote } from './b3.types'
-import { FAKE_IBOVESPA } from './fake-market-fixture'
+import type { MarketSource, Quote } from '@/modules/markets/b3/b3.types'
+import { FAKE_IBOVESPA } from '@/modules/markets/b3/fake-market-fixture'
 
 export type FakeListing = {
   ticker: string

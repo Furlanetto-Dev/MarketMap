@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common'
 import { isB3Universe, locateStock, universeInfo } from '@hypeinvest/contracts'
 import type { B3Universe, HeatmapSnapshot, HistoryRange, StockHistory, Universe } from '@hypeinvest/contracts'
-import { messageOf } from '../../common/http/provider-http'
-import { brazilMarketDateOf } from '../../common/time/dates'
-import { B3HeatmapService } from './b3/b3-heatmap.service'
-import { GlobalMarketService } from './global/global-market.service'
-import { stockHistory } from './shared/price-history'
+import { messageOf } from '@/common/http/provider-http'
+import { brazilMarketDateOf } from '@/common/time/dates'
+import { B3HeatmapService } from '@/modules/markets/b3/b3-heatmap.service'
+import { GlobalMarketService } from '@/modules/markets/global/global-market.service'
+import { stockHistory } from '@/modules/markets/shared/price-history'
 
 function isBrazilian(universe: Universe): boolean {
   return universeInfo(universe).market === 'br'

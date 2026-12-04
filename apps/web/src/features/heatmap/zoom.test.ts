@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { matchTicker, searchMatches } from '../search/stock-search-match'
-import { IDENTITY_VIEW, cameraMovedBy, clampedView, contentPointAt, interpolatedView, viewFocusing, zoomedAround } from './zoom'
+import { matchTicker, searchMatches } from '@/features/search/stock-search-match'
+import { IDENTITY_VIEW, cameraMovedBy, clampedView, contentPointAt, interpolatedView, viewFocusing, zoomedAround } from '@/features/heatmap/zoom'
 
 const SIZE = { width: 1000, height: 800 }
 const MAX_SCALE = 8

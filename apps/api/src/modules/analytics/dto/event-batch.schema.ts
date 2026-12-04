@@ -1,8 +1,8 @@
 import { CLIENT_EVENTS, SURFACES } from '@hypeinvest/contracts'
 import type { EventBatch, EventPropertyValue } from '@hypeinvest/contracts'
 import { z } from 'zod'
-import { emptyEventRow } from '../analytics.rows'
-import type { EventRow } from '../analytics.rows'
+import { emptyEventRow } from '@/modules/analytics/analytics.rows'
+import type { EventRow } from '@/modules/analytics/analytics.rows'
 
 export const MAX_EVENT_BATCH_BYTES = 64 * 1024
 const MAX_EVENTS_PER_BATCH = 100

@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import type { Fetcher } from '../../../common/http/provider-http'
-import { readJson, requestProvider } from '../../../common/http/provider-http'
-import { sectorName } from '../../../common/market/sector-names'
-import type { Quote } from './b3.types'
+import type { Fetcher } from '@/common/http/provider-http'
+import { readJson, requestProvider } from '@/common/http/provider-http'
+import { sectorName } from '@/common/market/sector-names'
+import type { Quote } from '@/modules/markets/b3/b3.types'
 
 const PROVIDER_LABEL = 'brapi'
 const LIST_URL = 'https://brapi.dev/api/quote/list?type=stock&limit=2000'

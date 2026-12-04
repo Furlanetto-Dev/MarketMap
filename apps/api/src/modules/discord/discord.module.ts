@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common'
-import { VisitorsModule } from '../visitors/visitors.module'
-import { DiscordController } from './discord.controller'
-import { DiscordService } from './discord.service'
+import { VisitorsModule } from '@/modules/visitors/visitors.module'
+import { DiscordController } from '@/modules/discord/discord.controller'
+import { DiscordService } from '@/modules/discord/discord.service'
 
 @Module({
   imports: [VisitorsModule],

@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common'
 import { Interval } from '@nestjs/schedule'
-import { messageOf } from '../../../common/http/provider-http'
-import { brazilMarketDateOf } from '../../../common/time/dates'
-import { isAfterDailyClose } from '../../../common/time/market-hours'
-import { EnvService } from '../../../config/env.service'
-import { B3HeatmapService } from './b3-heatmap.service'
-import { B3HistoryRepository } from './b3-history.repository'
+import { messageOf } from '@/common/http/provider-http'
+import { brazilMarketDateOf } from '@/common/time/dates'
+import { isAfterDailyClose } from '@/common/time/market-hours'
+import { EnvService } from '@/config/env.service'
+import { B3HeatmapService } from '@/modules/markets/b3/b3-heatmap.service'
+import { B3HistoryRepository } from '@/modules/markets/b3/b3-history.repository'
 
 const CHECK_INTERVAL_MS = 15 * 60_000
 

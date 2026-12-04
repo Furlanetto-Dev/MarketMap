@@ -1,4 +1,4 @@
-import type { Currency, Universe } from './universes.js'
+import type { Currency, Universe } from '@contracts/universes.js'
 
 export type QuoteSourceId = 'brapi' | 'fake' | 'tradingview'
 

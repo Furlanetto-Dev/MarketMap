@@ -8,37 +8,35 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "bun": "./src/index.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
     "./analytics": {
       "types": "./dist/analytics.d.ts",
-      "bun": "./src/analytics.ts",
       "import": "./dist/analytics.js",
       "default": "./dist/analytics.js"
     },
     "./heatmap": {
       "types": "./dist/heatmap.d.ts",
-      "bun": "./src/heatmap.ts",
       "import": "./dist/heatmap.js",
       "default": "./dist/heatmap.js"
     },
     "./universes": {
       "types": "./dist/universes.d.ts",
-      "bun": "./src/universes.ts",
       "import": "./dist/universes.js",
       "default": "./dist/universes.js"
     },
     "./world-sources": {
       "types": "./dist/world-sources.d.ts",
-      "bun": "./src/world-sources.ts",
       "import": "./dist/world-sources.js",
       "default": "./dist/world-sources.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "tsc-alias": "^1.8.16"
   }
 }

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 import type { Period } from '@hypeinvest/contracts/heatmap'
-import { track } from '../../shared/api/analytics'
-import { colorForChange } from '../heatmap/colors'
-import { formatChange } from '../../shared/format'
-import { matchTicker, searchMatches } from './stock-search-match'
-import type { SearchOption } from './stock-search-match'
+import { track } from '@/shared/api/analytics'
+import { colorForChange } from '@/features/heatmap/colors'
+import { formatChange } from '@/shared/format'
+import { matchTicker, searchMatches } from '@/features/search/stock-search-match'
+import type { SearchOption } from '@/features/search/stock-search-match'
 
 const MAX_SUGGESTIONS = 8
 const LISTBOX_ID = 'stock-search-suggestions'
