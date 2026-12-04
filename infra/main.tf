@@ -31,7 +31,6 @@ locals {
   database_name        = "hypeinvest"
   database_user        = "hypeinvest"
   trusted_proxy_hops   = 1
-  clickhouse_url       = "http://${local.server_ip}:8123"
   clickhouse_user      = "hypeinvest"
   clickhouse_database  = "hypeinvest"
 }
@@ -69,7 +68,7 @@ resource "dokploy_postgres" "database" {
   database_name     = local.database_name
   database_user     = local.database_user
   database_password = random_password.database.result
-  docker_image      = "postgres:17-alpine"
+  docker_image      = "postgres:18-alpine"
   env               = <<-EOT
     TZ=America/Sao_Paulo
   EOT
@@ -106,7 +105,7 @@ resource "dokploy_application" "hypeinvest" {
     DISCORD_CLIENT_ID=${var.discord_client_id}
     DISCORD_CLIENT_SECRET=${var.discord_client_secret}
     TRUSTED_PROXY_HOPS=${local.trusted_proxy_hops}
-    CLICKHOUSE_URL=${local.clickhouse_url}
+    CLICKHOUSE_URL=${var.clickhouse_url}
     CLICKHOUSE_USER=${local.clickhouse_user}
     CLICKHOUSE_PASSWORD=${var.clickhouse_password}
     CLICKHOUSE_DATABASE=${local.clickhouse_database}
