@@ -1,12 +1,12 @@
 import { sql } from 'drizzle-orm'
-import { config } from '../src/server/config'
-import { connectDatabase, requireDatabaseUrl } from '../src/server/db/client'
-import type { Database } from '../src/server/db/client'
-import { replaceB3ShareEvents } from '../src/server/db/share-events'
-import { readjustShareHistory } from '../src/server/db/readjust'
-import { dailyCloses } from '../src/server/db/schema'
-import type { DailyCloseRow } from '../src/server/db/schema'
-import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedRowOf, seedRows } from '../src/server/db/seed-file'
+import { parseEnv } from '../apps/api/src/config/env.schema'
+import { connectDatabase, requireDatabaseUrl } from '../apps/api/src/database/database.client'
+import { dailyCloses } from '../apps/api/src/database/database.schema'
+import type { DailyCloseRow } from '../apps/api/src/database/database.schema'
+import type { Database } from '../apps/api/src/database/database.service'
+import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedRowOf, seedRows } from '../apps/api/src/database/seed-file'
+import { replaceB3ShareEvents } from '../apps/api/src/database/share-events'
+import { readjustShareHistory } from '../apps/api/src/modules/markets/b3/b3-readjust'
 
 const BATCH_SIZE = 5_000
 
@@ -46,13 +46,20 @@ async function loadCloses(db: Database): Promise<{ loaded: number; skipped: numb
   return { loaded: loaded + batch.length, skipped }
 }
 
-const { db, close } = connectDatabase(requireDatabaseUrl(config.databaseUrl))
-try {
-  const closes = await loadCloses(db)
-  console.log(`Fechamentos brutos carregados: ${closes.loaded}${closes.skipped > 0 ? ` (${closes.skipped} linhas inválidas ignoradas)` : ''}`)
-  console.log(`Eventos da B3 carregados: ${await replaceB3ShareEvents(db)}`)
-  const summary = await readjustShareHistory(db, { force: true })
-  console.log(`Histórico ajustado: ${summary.tickers} ações, ${summary.adjustments} desdobramentos/grupamentos/bonificações aplicados`)
-} finally {
-  await close()
+async function main(): Promise<void> {
+  const env = parseEnv(process.env)
+  const { db, close } = connectDatabase(requireDatabaseUrl(env.databaseUrl))
+  try {
+    const closes = await loadCloses(db)
+    console.log(
+      `Fechamentos brutos carregados: ${closes.loaded}${closes.skipped > 0 ? ` (${closes.skipped} linhas inválidas ignoradas)` : ''}`,
+    )
+    console.log(`Eventos da B3 carregados: ${await replaceB3ShareEvents(db)}`)
+    const summary = await readjustShareHistory(db, { force: true })
+    console.log(`Histórico ajustado: ${summary.tickers} ações, ${summary.adjustments} desdobramentos/grupamentos/bonificações aplicados`)
+  } finally {
+    await close()
+  }
 }
+
+void main()

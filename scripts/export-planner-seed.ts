@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { resolve } from 'node:path'
-import { addYears, brazilMarketDateOf } from '../src/server/dates'
-import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedLine } from '../src/server/db/seed-file'
+import { addYears, brazilMarketDateOf } from '../apps/api/src/common/time/dates'
+import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedLine } from '../apps/api/src/database/seed-file'
 
 const PLANNER_DATABASE_PATH = resolve(import.meta.dir, '../../../planner/apps/api/planner.db')
 const TRADED_SINCE = addYears(brazilMarketDateOf(new Date()), -1)
@@ -32,4 +32,6 @@ for (const row of closes.iterate(TRADED_SINCE)) {
 planner.close()
 
 const bytes = await Bun.write(CLOSES_SEED_FILE, Bun.gzipSync(`${lines.join('\n')}\n`))
-console.log(`Seed gerada em ${CLOSES_SEED_FILE}: ${lines.length - 1} fechamentos brutos de ${tickers.size} ações até ${lastDate} (${(bytes / 1_048_576).toFixed(1)} MB)`)
+console.log(
+  `Seed gerada em ${CLOSES_SEED_FILE}: ${lines.length - 1} fechamentos brutos de ${tickers.size} ações até ${lastDate} (${(bytes / 1_048_576).toFixed(1)} MB)`,
+)
