@@ -25,8 +25,7 @@ locals {
   github_branch        = "main"
   server_ip            = "187.77.49.96"
   dns_zone             = "furlanetto.me"
-  subdomain            = "b3-heatmap"
-  domain               = "${local.subdomain}.${local.dns_zone}"
+  subdomains           = toset(["b3-heatmap", "market-map"])
   app_port             = 8811
   database_name        = "hypeinvest"
   database_user        = "hypeinvest"
@@ -41,9 +40,16 @@ provider "dokploy" {
 
 provider "hostinger" {}
 
+moved {
+  from = hostinger_dns_record.app
+  to   = hostinger_dns_record.app["b3-heatmap"]
+}
+
 resource "hostinger_dns_record" "app" {
+  for_each = local.subdomains
+
   zone  = local.dns_zone
-  name  = local.subdomain
+  name  = each.value
   type  = "A"
   value = local.server_ip
   ttl   = 300
@@ -112,12 +118,23 @@ resource "dokploy_application" "hypeinvest" {
   EOT
 }
 
+moved {
+  from = dokploy_domain.hypeinvest
+  to   = dokploy_domain.hypeinvest["b3-heatmap"]
+}
+
 resource "dokploy_domain" "hypeinvest" {
+  for_each = local.subdomains
+
   application_id   = dokploy_application.hypeinvest.id
-  host             = local.domain
+  host             = "${each.value}.${local.dns_zone}"
   port             = local.app_port
   https            = true
   certificate_type = "letsencrypt"
 
   depends_on = [hostinger_dns_record.app]
+}
+
+output "urls" {
+  value = [for subdomain in sort(tolist(local.subdomains)) : "https://${subdomain}.${local.dns_zone}"]
 }
