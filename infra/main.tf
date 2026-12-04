@@ -30,6 +30,8 @@ locals {
   database_name        = "hypeinvest"
   database_user        = "hypeinvest"
   trusted_proxy_hops   = 1
+  clickhouse_host      = "hypeinvest-clickhouse"
+  clickhouse_url       = "http://${local.clickhouse_host}:8123"
   clickhouse_user      = "hypeinvest"
   clickhouse_database  = "hypeinvest"
 }
@@ -80,6 +82,55 @@ resource "dokploy_postgres" "database" {
   EOT
 }
 
+resource "dokploy_compose" "clickhouse" {
+  name             = "hypeinvest-analytics"
+  environment_id   = dokploy_project.hypeinvest.production_environment_id
+  compose_type     = "docker-compose"
+  deploy_on_change = true
+
+  raw = {
+    compose_file = <<-EOT
+      services:
+        clickhouse:
+          image: clickhouse/clickhouse-server:26.3
+          restart: unless-stopped
+          environment:
+            CLICKHOUSE_USER: $${CLICKHOUSE_USER}
+            CLICKHOUSE_PASSWORD: $${CLICKHOUSE_PASSWORD}
+            CLICKHOUSE_DB: $${CLICKHOUSE_DB}
+            TZ: America/Sao_Paulo
+          volumes:
+            - clickhouse-data:/var/lib/clickhouse
+          ulimits:
+            nofile:
+              soft: 262144
+              hard: 262144
+          healthcheck:
+            test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8123/ping || exit 1"]
+            interval: 5s
+            timeout: 3s
+            retries: 20
+          networks:
+            dokploy-network:
+              aliases:
+                - ${local.clickhouse_host}
+
+      volumes:
+        clickhouse-data:
+
+      networks:
+        dokploy-network:
+          external: true
+    EOT
+  }
+
+  env = <<-EOT
+    CLICKHOUSE_USER=${local.clickhouse_user}
+    CLICKHOUSE_PASSWORD=${var.clickhouse_password}
+    CLICKHOUSE_DB=${local.clickhouse_database}
+  EOT
+}
+
 locals {
   database_url = "postgres://${local.database_user}:${random_password.database.result}@${dokploy_postgres.database.app_name}:5432/${local.database_name}"
 }
@@ -111,11 +162,13 @@ resource "dokploy_application" "hypeinvest" {
     DISCORD_CLIENT_ID=${var.discord_client_id}
     DISCORD_CLIENT_SECRET=${var.discord_client_secret}
     TRUSTED_PROXY_HOPS=${local.trusted_proxy_hops}
-    CLICKHOUSE_URL=${var.clickhouse_url}
+    CLICKHOUSE_URL=${local.clickhouse_url}
     CLICKHOUSE_USER=${local.clickhouse_user}
     CLICKHOUSE_PASSWORD=${var.clickhouse_password}
     CLICKHOUSE_DATABASE=${local.clickhouse_database}
   EOT
+
+  depends_on = [dokploy_compose.clickhouse]
 }
 
 moved {
