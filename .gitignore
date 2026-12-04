@@ -1,4 +1,15 @@
 node_modules/
 dist/
-.env
+coverage/
 *.tsbuildinfo
+
+# Local environment files (keep examples tracked)
+.env
+.env.*
+!.env.example
+!infra/.env.example
+
+# Terraform local cache and state (may contain secrets)
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
