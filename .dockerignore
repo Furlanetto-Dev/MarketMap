@@ -1,7 +1,12 @@
 node_modules
+**/node_modules
 dist
+**/dist
+coverage
 infra
 .env
+.env.*
+!.env.example
 .git
 *.tsbuildinfo
 docker-compose.yml
