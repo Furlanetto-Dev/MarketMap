@@ -5,7 +5,9 @@
     "": {
       "name": "hypeinvest",
       "devDependencies": {
+        "@types/bun": "^1.4.4",
         "drizzle-kit": "^0.31.11",
+        "drizzle-orm": "^0.45.4",
         "typescript": "^7.0.2",
       },
     },

@@ -29,7 +29,9 @@
     "db:readjust": "apps/api/node_modules/.bin/tsx --env-file-if-exists=.env scripts/readjust.ts"
   },
   "devDependencies": {
+    "@types/bun": "^1.4.4",
     "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
     "typescript": "^7.0.2"
   }
 }
