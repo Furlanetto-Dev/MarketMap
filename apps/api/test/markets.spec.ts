@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AppModule } from '@/app.module'
 import type { Fetcher } from '@/common/http/provider-http'
+import { addDays, usMarketDateOf } from '@/common/time/dates'
 import { EnvService } from '@/config/env.service'
 import type { EventRow } from '@/modules/analytics/analytics.rows'
 import { AnalyticsService } from '@/modules/analytics/analytics.service'
@@ -34,12 +35,19 @@ const sampleTradingViewBody = {
   ],
 }
 
+function usDate(iso: string): string {
+  const [year, month, day] = iso.split('-')
+  return `${month}/${day}/${year}`
+}
+
+const usToday = usMarketDateOf(new Date())
+
 const sampleNasdaqBody = {
   data: {
     tradesTable: {
       rows: [
-        { date: '11/04/2026', close: '$227.30' },
-        { date: '10/01/2026', close: '$220.00' },
+        { date: usDate(addDays(usToday, -3)), close: '$227.30' },
+        { date: usDate(addDays(usToday, -15)), close: '$220.00' },
       ],
     },
   },
