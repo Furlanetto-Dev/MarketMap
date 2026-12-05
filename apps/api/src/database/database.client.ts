@@ -5,10 +5,13 @@ import type { Database } from '@/database/database.service'
 
 const MAX_CONNECTIONS = 5
 
-export function connectDatabase(url: string): { db: Database; close: () => Promise<void> } {
+export type SqlClient = ReturnType<typeof postgres>
+
+export function connectDatabase(url: string): { db: Database; client: SqlClient; close: () => Promise<void> } {
   const client = postgres(url, { max: MAX_CONNECTIONS, onnotice: () => {} })
   return {
     db: drizzle(client, { schema: databaseSchema }),
+    client,
     close: () => client.end(),
   }
 }

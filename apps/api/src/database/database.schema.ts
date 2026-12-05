@@ -79,6 +79,11 @@ export const visitors = pgTable(
   (table) => [primaryKey({ columns: [table.kind, table.key] })],
 )
 
+export const seedState = pgTable('seed_state', {
+  name: text('name').primaryKey(),
+  completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+})
+
 export const databaseSchema = {
   dailyCloses,
   b3ShareEvents,
@@ -87,6 +92,7 @@ export const databaseSchema = {
   usDailyCloses,
   usHistorySyncs,
   visitors,
+  seedState,
 }
 
 export type VisitorRow = typeof visitors.$inferInsert

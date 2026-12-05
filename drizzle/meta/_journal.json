@@ -36,6 +36,13 @@
       "when": 1793896288843,
       "tag": "0004_us_daily_closes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796487998973,
+      "tag": "0005_seed_state",
+      "breakpoints": true
     }
   ]
 }

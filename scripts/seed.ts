@@ -5,9 +5,9 @@ import { runSeed } from '@/database/seed'
 async function main(): Promise<void> {
   const ifEmpty = process.argv.includes('--if-empty')
   const env = parseEnv(process.env)
-  const { db, close } = connectDatabase(requireDatabaseUrl(env.databaseUrl))
+  const { db, client, close } = connectDatabase(requireDatabaseUrl(env.databaseUrl))
   try {
-    await runSeed(db, { ifEmpty })
+    await runSeed(db, { ifEmpty, sqlClient: client })
   } finally {
     await close()
   }

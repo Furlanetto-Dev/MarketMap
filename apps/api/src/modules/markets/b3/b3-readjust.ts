@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { addDays } from '@/common/time/dates'
 import { b3ShareEvents, dailyCloses, historyWindows, shareAdjustments } from '@/database/database.schema'
 import type { Database } from '@/database/database.service'
@@ -82,16 +82,23 @@ async function readjustTicker(
   await db.transaction(async (tx) => {
     await tx.delete(shareAdjustments).where(eq(shareAdjustments.ticker, ticker))
     if (adjustments.length > 0) await tx.insert(shareAdjustments).values(adjustments.map((adjustment) => ({ ticker, ...adjustment })))
-    await tx
-      .update(dailyCloses)
-      .set({
-        adjustedClose: sql`${dailyCloses.close} / coalesce((
-          select exp(sum(ln(${shareAdjustments.sharesMultiplier})))
-          from ${shareAdjustments}
-          where ${shareAdjustments.ticker} = ${dailyCloses.ticker} and ${shareAdjustments.lastDateWith} >= ${dailyCloses.date}
-        ), 1)`,
-      })
-      .where(eq(dailyCloses.ticker, ticker))
+    if (adjustments.length === 0) {
+      await tx
+        .update(dailyCloses)
+        .set({ adjustedClose: dailyCloses.close })
+        .where(and(eq(dailyCloses.ticker, ticker), ne(dailyCloses.adjustedClose, dailyCloses.close)))
+    } else {
+      await tx
+        .update(dailyCloses)
+        .set({
+          adjustedClose: sql`${dailyCloses.close} / coalesce((
+            select exp(sum(ln(${shareAdjustments.sharesMultiplier})))
+            from ${shareAdjustments}
+            where ${shareAdjustments.ticker} = ${dailyCloses.ticker} and ${shareAdjustments.lastDateWith} >= ${dailyCloses.date}
+          ), 1)`,
+        })
+        .where(eq(dailyCloses.ticker, ticker))
+    }
   })
   return { changed: true, adjustments: adjustments.length }
 }
