@@ -19,9 +19,9 @@ terraform {
 
 locals {
   dokploy_endpoint     = "https://panel.furlanetto.me"
-  github_provider_name = "HypeTivities"
-  github_owner         = "Hypetivities"
-  github_repository    = "hype-invest"
+  github_provider_name = "random-projects"
+  github_owner         = "Furlanetto-Dev"
+  github_repository    = "MarketMap"
   github_branch        = "main"
   server_ip            = "187.77.49.96"
   dns_zone             = "furlanetto.me"
