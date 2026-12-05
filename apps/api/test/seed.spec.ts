@@ -1,8 +1,34 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { Database } from '@/database/database.service'
-import { csvCopyLineOf, runSeed } from '@/database/seed'
+import { computeSeedVersion, csvCopyLineOf, runSeed } from '@/database/seed'
 
 const fakeDb = {} as Database
+
+describe('computeSeedVersion', () => {
+  it('produces a stable version prefix and changes when seed file content changes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hypeinvest-seed-version-'))
+    try {
+      const closesFile = join(dir, 'closes.csv.gz')
+      const eventsFile = join(dir, 'events.csv')
+      writeFileSync(closesFile, 'v1-closes')
+      writeFileSync(eventsFile, 'v1-events')
+
+      const v1a = computeSeedVersion([closesFile, eventsFile])
+      const v1b = computeSeedVersion([closesFile, eventsFile])
+      expect(v1a).toMatch(/^b3-history:[0-9a-f]{16}$/)
+      expect(v1a).toBe(v1b)
+
+      writeFileSync(closesFile, 'v2-closes')
+      const v2 = computeSeedVersion([closesFile, eventsFile])
+      expect(v2).not.toBe(v1a)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
 
 describe('csvCopyLineOf', () => {
   it('formats daily close rows with and without financial volume', () => {
@@ -44,7 +70,8 @@ describe('csvCopyLineOf', () => {
 })
 
 describe('runSeed completion safety', () => {
-  it('skips all stages when ifEmpty is true and seed was previously completed', async () => {
+  it('skips all stages when ifEmpty is true and current seed version was already completed', async () => {
+    const isCompleted = vi.fn(async () => true)
     const loadCloses = vi.fn()
     const replaceShareEvents = vi.fn()
     const readjustHistory = vi.fn()
@@ -52,8 +79,9 @@ describe('runSeed completion safety', () => {
 
     const ran = await runSeed(fakeDb, {
       ifEmpty: true,
+      seedName: 'b3-history:abc123',
       deps: {
-        isCompleted: async () => true,
+        isCompleted,
         loadCloses,
         replaceShareEvents,
         readjustHistory,
@@ -62,17 +90,19 @@ describe('runSeed completion safety', () => {
     })
 
     expect(ran).toBe(false)
+    expect(isCompleted).toHaveBeenCalledWith(fakeDb, 'b3-history:abc123')
     expect(loadCloses).not.toHaveBeenCalled()
     expect(replaceShareEvents).not.toHaveBeenCalled()
     expect(readjustHistory).not.toHaveBeenCalled()
     expect(markCompleted).not.toHaveBeenCalled()
   })
 
-  it('runs all stages in order and marks completed only at the end when ifEmpty is true and seed is incomplete', async () => {
+  it('runs all stages in order and marks the version completed only at the end when incomplete', async () => {
     const order: string[] = []
 
     const ran = await runSeed(fakeDb, {
       ifEmpty: true,
+      seedName: 'b3-history:def456',
       deps: {
         isCompleted: async () => false,
         loadCloses: async () => {
@@ -87,14 +117,14 @@ describe('runSeed completion safety', () => {
           order.push('readjustHistory')
           return { tickers: 10, changed: 10, adjustments: 4 }
         },
-        markCompleted: async () => {
-          order.push('markCompleted')
+        markCompleted: async (_db, name) => {
+          order.push(`markCompleted:${name}`)
         },
       },
     })
 
     expect(ran).toBe(true)
-    expect(order).toEqual(['loadCloses', 'replaceShareEvents', 'readjustHistory', 'markCompleted'])
+    expect(order).toEqual(['loadCloses', 'replaceShareEvents', 'readjustHistory', 'markCompleted:b3-history:def456'])
   })
 
   it('never marks seed completed when readjustment fails mid-run', async () => {
@@ -103,6 +133,7 @@ describe('runSeed completion safety', () => {
     await expect(
       runSeed(fakeDb, {
         ifEmpty: true,
+        seedName: 'b3-history:def456',
         deps: {
           isCompleted: async () => false,
           loadCloses: async () => ({ loaded: 100, skipped: 0 }),
@@ -124,6 +155,7 @@ describe('runSeed completion safety', () => {
 
     const ran = await runSeed(fakeDb, {
       ifEmpty: false,
+      seedName: 'b3-history:forced',
       deps: {
         isCompleted,
         loadCloses: async () => ({ loaded: 5, skipped: 0 }),
@@ -135,6 +167,6 @@ describe('runSeed completion safety', () => {
 
     expect(ran).toBe(true)
     expect(isCompleted).not.toHaveBeenCalled()
-    expect(markCompleted).toHaveBeenCalledTimes(1)
+    expect(markCompleted).toHaveBeenCalledWith(fakeDb, 'b3-history:forced')
   })
 })

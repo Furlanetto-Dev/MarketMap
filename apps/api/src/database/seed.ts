@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { finished } from 'node:stream/promises'
 import { eq, sql } from 'drizzle-orm'
 import { parseEnv } from '@/config/env.schema'
@@ -7,12 +9,12 @@ import type { SqlClient } from '@/database/database.client'
 import { dailyCloses, seedState } from '@/database/database.schema'
 import type { DailyCloseRow } from '@/database/database.schema'
 import type { Database } from '@/database/database.service'
-import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, closeSeedRowOf, seedRows } from '@/database/seed-file'
+import { CLOSES_SEED_FILE, CLOSES_SEED_HEADER, SHARE_EVENTS_SEED_FILE, closeSeedRowOf, seedRows } from '@/database/seed-file'
 import { replaceB3ShareEvents } from '@/database/share-events'
 import { readjustShareHistory } from '@/modules/markets/b3/b3-readjust'
 import type { ReadjustSummary } from '@/modules/markets/b3/b3-readjust'
 
-export const B3_HISTORY_SEED_NAME = 'b3-history'
+export const B3_HISTORY_SEED_PREFIX = 'b3-history'
 
 const BATCH_SIZE = 5_000
 const COPY_CHUNK_BYTES = 64 * 1024
@@ -21,17 +23,28 @@ const INVALID_TICKER_CHARS = /[,"\r\n]/
 export type SeedLoadResult = { loaded: number; skipped: number }
 
 export type SeedDeps = {
-  isCompleted: (db: Database) => Promise<boolean>
+  resolveSeedName: () => string
+  isCompleted: (db: Database, name: string) => Promise<boolean>
   loadCloses: (db: Database, sqlClient?: SqlClient) => Promise<SeedLoadResult>
   replaceShareEvents: (db: Database) => Promise<number>
   readjustHistory: (db: Database) => Promise<ReadjustSummary>
-  markCompleted: (db: Database) => Promise<void>
+  markCompleted: (db: Database, name: string) => Promise<void>
 }
 
 export type RunSeedOptions = {
   ifEmpty?: boolean
   sqlClient?: SqlClient
+  seedName?: string
   deps?: Partial<SeedDeps>
+}
+
+export function computeSeedVersion(files: string[] = [CLOSES_SEED_FILE, SHARE_EVENTS_SEED_FILE]): string {
+  const hash = createHash('sha256')
+  for (const file of files) {
+    hash.update(readFileSync(file))
+    hash.update('\0')
+  }
+  return `${B3_HISTORY_SEED_PREFIX}:${hash.digest('hex').slice(0, 16)}`
 }
 
 export function csvCopyLineOf(row: DailyCloseRow): string {
@@ -153,12 +166,12 @@ async function loadCloses(db: Database, sqlClient?: SqlClient): Promise<SeedLoad
   return sqlClient ? loadClosesWithCopy(sqlClient) : loadClosesBatched(db)
 }
 
-export async function isSeedCompleted(db: Database, name = B3_HISTORY_SEED_NAME): Promise<boolean> {
+export async function isSeedCompleted(db: Database, name: string): Promise<boolean> {
   const [row] = await db.select({ name: seedState.name }).from(seedState).where(eq(seedState.name, name)).limit(1)
   return row !== undefined
 }
 
-export async function markSeedCompleted(db: Database, name = B3_HISTORY_SEED_NAME): Promise<void> {
+export async function markSeedCompleted(db: Database, name: string): Promise<void> {
   await db
     .insert(seedState)
     .values({ name })
@@ -166,17 +179,19 @@ export async function markSeedCompleted(db: Database, name = B3_HISTORY_SEED_NAM
 }
 
 const defaultDeps: SeedDeps = {
-  isCompleted: (db) => isSeedCompleted(db),
+  resolveSeedName: () => computeSeedVersion(),
+  isCompleted: (db, name) => isSeedCompleted(db, name),
   loadCloses,
   replaceShareEvents: (db) => replaceB3ShareEvents(db),
   readjustHistory: (db) => readjustShareHistory(db, { force: true }),
-  markCompleted: (db) => markSeedCompleted(db),
+  markCompleted: (db, name) => markSeedCompleted(db, name),
 }
 
 export async function runSeed(db: Database, options: RunSeedOptions = {}): Promise<boolean> {
   const deps: SeedDeps = { ...defaultDeps, ...options.deps }
-  if (options.ifEmpty && (await deps.isCompleted(db))) {
-    console.log('Seed ignorada: histórico da B3 já carregado e ajustado')
+  const seedName = options.seedName ?? deps.resolveSeedName()
+  if (options.ifEmpty && (await deps.isCompleted(db, seedName))) {
+    console.log(`Seed ignorada (${seedName}): histórico da B3 já carregado e ajustado`)
     return false
   }
 
@@ -189,7 +204,7 @@ export async function runSeed(db: Database, options: RunSeedOptions = {}): Promi
   console.log(
     `Histórico ajustado: ${summary.tickers} ações, ${summary.adjustments} desdobramentos/grupamentos/bonificações aplicados`,
   )
-  await deps.markCompleted(db)
+  await deps.markCompleted(db, seedName)
   return true
 }
 
