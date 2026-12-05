@@ -1,6 +1,7 @@
 import { date, inet, integer, numeric, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 
-export const CLOSE_SOURCES = ['seed', 'brapi'] as const
+export const CLOSE_SOURCES = ['seed', 'brapi', 'cotahist'] as const
+export type CloseSource = (typeof CLOSE_SOURCES)[number]
 export const SHARE_EVENT_KINDS = ['split', 'reverse-split', 'bonus'] as const
 export const ADJUSTMENT_SOURCES = ['b3', 'inferred'] as const
 export const VISITOR_KINDS = ['web', 'discord'] as const

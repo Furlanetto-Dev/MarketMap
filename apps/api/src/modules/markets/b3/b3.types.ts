@@ -1,4 +1,5 @@
 import type { QuoteSourceId } from '@hypeinvest/contracts'
+import type { CloseSource } from '@/database/database.schema'
 
 export type IndexMember = {
   ticker: string
@@ -29,6 +30,7 @@ export type TickerClose = {
 }
 
 export type DailyCloseWriter = {
-  recordCloses(date: string, closes: TickerClose[]): Promise<void>
+  latestRecordedDate(): Promise<string | null>
+  recordCloses(date: string, closes: TickerClose[], source?: CloseSource): Promise<void>
   readjustRecentJumps(today: string): Promise<number>
 }

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import type { HistoryPoint } from '@hypeinvest/contracts'
 import { and, asc, desc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm'
 import { dailyCloses, historyWindows } from '@/database/database.schema'
+import type { CloseSource } from '@/database/database.schema'
 import { DatabaseService } from '@/database/database.service'
 import type { PriceHistory } from '@/modules/markets/shared/price-history'
 import { readjustShareHistory, tickersWithRecentJumps } from '@/modules/markets/b3/b3-readjust'
@@ -60,7 +61,14 @@ export class B3HistoryRepository implements PriceHistory, DailyCloseWriter {
       .orderBy(asc(dailyCloses.date))
   }
 
-  async recordCloses(date: string, closes: TickerClose[]): Promise<void> {
+  async latestRecordedDate(): Promise<string | null> {
+    const db = this.database.db
+    if (!db) return null
+    const [row] = await db.select({ latest: sql<string | null>`max(${dailyCloses.date})::text` }).from(dailyCloses)
+    return row?.latest ?? null
+  }
+
+  async recordCloses(date: string, closes: TickerClose[], source: CloseSource = 'brapi'): Promise<void> {
     const db = this.database.db
     if (!db || closes.length === 0) return
     await db
@@ -72,7 +80,7 @@ export class B3HistoryRepository implements PriceHistory, DailyCloseWriter {
           close,
           adjustedClose: close,
           financialVolume,
-          source: 'brapi' as const,
+          source,
         })),
       )
       .onConflictDoUpdate({
