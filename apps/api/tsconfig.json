@@ -2,16 +2,12 @@
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023"],
-    "module": "CommonJS",
-    "moduleResolution": "Node",
-    "baseUrl": ".",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "paths": {
       "@/*": ["./src/*"]
     },
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "declaration": false,
-    "sourceMap": true,
+    "noEmit": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "experimentalDecorators": true,
@@ -20,6 +16,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src"],
-  "exclude": ["dist", "test"]
+  "include": ["src", "test", "vitest.config.ts"]
 }
