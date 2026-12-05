@@ -43,6 +43,13 @@ export function isWeekday(isoDate: string): boolean {
   return weekday !== 0 && weekday !== 6
 }
 
+export function lastWeekdayOnOrBefore(isoDate: string): string {
+  const weekday = utcMidnight(isoDate).getUTCDay()
+  if (weekday === 6) return addDays(isoDate, -1)
+  if (weekday === 0) return addDays(isoDate, -2)
+  return isoDate
+}
+
 export function rangeBaseDate(range: HistoryRange, today: string): string | null {
   switch (range) {
     case '30d':

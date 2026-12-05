@@ -1,6 +1,6 @@
 import { HISTORY_RANGES } from '@hypeinvest/contracts'
 import type { HeatmapStock, HistoryPoint, HistoryRange, StockHistory } from '@hypeinvest/contracts'
-import { isWeekday, rangeBaseDate } from '@/common/time/dates'
+import { lastWeekdayOnOrBefore, rangeBaseDate } from '@/common/time/dates'
 
 export type PriceHistory = {
   lastClosesOnOrBefore(tickers: string[], date: string): Promise<Map<string, HistoryPoint>>
@@ -36,8 +36,9 @@ export async function rangeBasesFor(history: PriceHistory, tickers: string[], to
 
 function withLivePrice(points: HistoryPoint[], price: number, today: string): HistoryPoint[] {
   const last = points.at(-1)
-  if (!last || last.date >= today || !isWeekday(today)) return points
-  return [...points, { date: today, close: price }]
+  const effectiveDate = lastWeekdayOnOrBefore(today)
+  if (!last || last.date >= effectiveDate) return points
+  return [...points, { date: effectiveDate, close: price }]
 }
 
 function thinned(points: HistoryPoint[], maxPoints: number): HistoryPoint[] {
