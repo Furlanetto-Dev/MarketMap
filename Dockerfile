@@ -33,6 +33,6 @@ COPY drizzle ./drizzle
 COPY seed ./seed
 USER node
 EXPOSE 8811
-HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=15s --timeout=5s --start-period=180s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8811) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
-CMD ["sh", "-c", "node apps/api/dist/database/migrate.js && exec node apps/api/dist/main.js"]
+CMD ["sh", "-c", "node apps/api/dist/database/migrate.js && node apps/api/dist/database/seed.js --if-empty && exec node apps/api/dist/main.js"]
