@@ -24,7 +24,6 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run --cwd apps/api db:migrate",
     "db:seed": "apps/api/node_modules/.bin/tsx --tsconfig apps/api/tsconfig.json --env-file-if-exists=.env scripts/seed.ts",
-    "seed:export": "bun --tsconfig-override apps/api/tsconfig.json scripts/export-planner-seed.ts",
     "seed:cotahist": "apps/api/node_modules/.bin/tsx --tsconfig apps/api/tsconfig.json scripts/sync-cotahist.ts",
     "seed:b3-events": "apps/api/node_modules/.bin/tsx --tsconfig apps/api/tsconfig.json scripts/fetch-b3-share-events.ts",
     "db:readjust": "apps/api/node_modules/.bin/tsx --tsconfig apps/api/tsconfig.json --env-file-if-exists=.env scripts/readjust.ts"
