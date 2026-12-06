@@ -62,4 +62,8 @@ export class EnvService {
   get webDistDir() {
     return this.values.webDistDir
   }
+
+  get warmer() {
+    return this.values.warmer
+  }
 }

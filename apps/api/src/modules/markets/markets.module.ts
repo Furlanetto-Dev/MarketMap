@@ -7,6 +7,8 @@ import { GlobalMarketService } from '@/modules/markets/global/global-market.serv
 import { UsClosesRepository } from '@/modules/markets/global/us-closes.repository'
 import { MarketsController } from '@/modules/markets/markets.controller'
 import { MarketsService } from '@/modules/markets/markets.service'
+import { MarketWarmerService } from '@/modules/markets/warmer/market-warmer.service'
+import { UniversePopularityTracker } from '@/modules/markets/warmer/universe-popularity'
 
 @Module({
   controllers: [MarketsController],
@@ -16,8 +18,10 @@ import { MarketsService } from '@/modules/markets/markets.service'
     B3CloseRecorderService,
     UsClosesRepository,
     GlobalMarketService,
+    UniversePopularityTracker,
     MarketsService,
     HeatmapEmbedService,
+    MarketWarmerService,
   ],
   exports: [MarketsService],
 })
