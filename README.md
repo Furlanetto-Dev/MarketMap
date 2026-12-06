@@ -117,6 +117,7 @@ Veja [.env.example](.env.example) para a lista completa:
 | `TRUSTED_PROXY_HOPS` | Não (`0`) | Número de proxies reversos confiáveis na frente da API |
 | `CLICKHOUSE_URL` / `USER` / `PASSWORD` / `DATABASE` | Não | Configuração opcional de analytics no ClickHouse |
 | `API_DOCS` | Não (`false`) | Habilita Swagger/OpenAPI em `/api/docs` |
+| `WARMER_TOP_UNIVERSES` / `WARMER_INTERVAL_MS` / `WARMER_SEED_UNIVERSES` | Não (`5` / `45000` / `b3,sp500,nasdaq100`) | Pré-aquecimento em background das bolsas mais acessadas (ClickHouse + memória; `0` desativa) |
 
 ## Scripts principais
 
