@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
 import { MARKET_INFO, isUsUniverse, locateStock, universeInfo } from '@hypeinvest/contracts'
 import type { Currency, HeatmapSector, HeatmapSnapshot, HistoryPoint, HistoryRange, StockHistory, Universe } from '@hypeinvest/contracts'
 import { createRefreshingCache } from '@/common/cache/refreshing-cache'
+import type { CacheReadOptions } from '@/common/cache/refreshing-cache'
 import type { Fetcher } from '@/common/http/provider-http'
 import { defaultFetcher, messageOf } from '@/common/http/provider-http'
 import { addYears, usMarketDateOf } from '@/common/time/dates'
@@ -54,7 +55,7 @@ export class GlobalMarketService {
   private readonly isTradingWindow: (instant: Date) => boolean = isWithinUsTradingWindow
 
   private readonly syncsInFlight = new Map<string, Promise<HistoryPoint[]>>()
-  private readonly snapshots = new Map<Universe, () => Promise<HeatmapSnapshot>>()
+  private readonly snapshots = new Map<Universe, (options?: CacheReadOptions) => Promise<HeatmapSnapshot>>()
   private readonly lastFingerprints = new Map<Universe, number>()
   private readonly quietUniverses = new Set<Universe>()
 
@@ -122,9 +123,9 @@ export class GlobalMarketService {
     return this.quietUniverses.has(universe) ? SNAPSHOT_TTL_QUIET_MARKET_MS : SNAPSHOT_TTL_IN_SESSION_MS
   }
 
-  snapshot(universe: Universe): Promise<HeatmapSnapshot> {
+  snapshot(universe: Universe, options?: CacheReadOptions): Promise<HeatmapSnapshot> {
     const cached = this.snapshots.get(universe)
-    if (cached) return cached()
+    if (cached) return cached(options)
     const target = scanTargetFor(universe)
     if (!target) return Promise.reject(new Error(`fonte desconhecida: ${universe}`))
     const current = createRefreshingCache({
@@ -136,7 +137,7 @@ export class GlobalMarketService {
       logger: this.logger,
     })
     this.snapshots.set(universe, current)
-    return current()
+    return current(options)
   }
 
   private async syncCloses(universe: Universe, ticker: string, today: string): Promise<HistoryPoint[]> {

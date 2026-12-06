@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
+import type { CacheReadOptions } from '@/common/cache/refreshing-cache'
 import type { Fetcher } from '@/common/http/provider-http'
 import { defaultFetcher, messageOf } from '@/common/http/provider-http'
 import { brazilMarketDateOf } from '@/common/time/dates'
@@ -144,11 +145,20 @@ export class B3HeatmapService {
     return this.lastFailureAt !== null && nowMs - this.lastFailureAt < RETRY_AFTER_FAILURE_MS
   }
 
-  async snapshot(): Promise<B3Snapshot> {
+  async snapshot(options?: CacheReadOptions): Promise<B3Snapshot> {
     const instant = this.now()
     const nowMs = instant.getTime()
     if (this.latest && isYoungerThan(this.latest, this.snapshotTtl(instant), nowMs)) return this.latest.value
     if (this.latest && this.failedRecently(nowMs)) return this.latest.value
+
+    if (this.latest && !options?.awaitRefresh) {
+      void this.refreshOnce(instant).catch((error: unknown) => {
+        this.lastFailureAt = this.now().getTime()
+        this.logger.error(`Cotações não atualizaram, seguem as de ${this.latest?.value.fetchedAt ?? 'cache'}: ${messageOf(error)}`)
+      })
+      return this.latest.value
+    }
+
     try {
       return await this.refreshOnce(instant)
     } catch (error) {

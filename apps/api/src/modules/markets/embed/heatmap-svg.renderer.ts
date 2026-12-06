@@ -40,8 +40,7 @@ const PERIOD_LABELS: Record<Period, string> = {
   all: 'Tudo',
 }
 
-const HEADER_HEIGHT = 44
-const FOOTER_HEIGHT = 26
+const HEADER_HEIGHT = 38
 const OUTER_PADDING = 10
 const SECTOR_GAP = 4
 const TILE_GAP = 1.5
@@ -124,8 +123,6 @@ type ThemePalette = {
   sectorLabel: string
   text: string
   muted: string
-  pillBg: string
-  pillBorder: string
 }
 
 const DARK_PALETTE: ThemePalette = {
@@ -136,8 +133,6 @@ const DARK_PALETTE: ThemePalette = {
   sectorLabel: '#c9d1d9',
   text: '#f0f6fc',
   muted: '#8b949e',
-  pillBg: '#21262d',
-  pillBorder: '#30363d',
 }
 
 const LIGHT_PALETTE: ThemePalette = {
@@ -148,8 +143,6 @@ const LIGHT_PALETTE: ThemePalette = {
   sectorLabel: '#24292f',
   text: '#1f2328',
   muted: '#57606a',
-  pillBg: '#eaeef2',
-  pillBorder: '#d0d7de',
 }
 
 function paletteRules(palette: ThemePalette): string {
@@ -161,8 +154,6 @@ function paletteRules(palette: ThemePalette): string {
     .sector-label { fill: ${palette.sectorLabel}; }
     .title { fill: ${palette.text}; }
     .muted { fill: ${palette.muted}; }
-    .pill-bg { fill: ${palette.pillBg}; stroke: ${palette.pillBorder}; }
-    .pill-text { fill: ${palette.text}; }
   `
 }
 
@@ -175,9 +166,8 @@ function themeStyles(theme: EmbedTheme): string {
     ${paletteRules(basePalette)}
     ${darkOverride}
     .sector-label { font-size: 10px; font-weight: 700; letter-spacing: 0.35px; }
-    .title { font-size: 14px; font-weight: 700; }
+    .title { font-size: 13px; font-weight: 700; }
     .muted { font-size: 11px; }
-    .pill-text { font-size: 11px; font-weight: 700; }
     .tile-ticker { fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
     .tile-change { fill: rgba(255, 255, 255, 0.92); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
   </style>`
@@ -260,30 +250,17 @@ function renderSector(sector: HeatmapSector, rect: { x: number; y: number; width
   return parts.join('')
 }
 
-function renderLegend(x: number, y: number, period: Period): string {
-  const limit = SCALE_LIMIT_PERCENT[period]
-  const barWidth = 96
-  const barHeight = 8
-  return [
-    `<text class="muted" x="${round(x)}" y="${round(y + 7)}" text-anchor="end">-${limit}%</text>`,
-    `<rect x="${round(x + 6)}" y="${round(y)}" width="${barWidth}" height="${barHeight}" rx="3" fill="url(#hm-scale)"/>`,
-    `<text class="muted" x="${round(x + barWidth + 12)}" y="${round(y + 7)}">+${limit}%</text>`,
-  ].join('')
-}
-
 export function renderHeatmapSvg(snapshot: HeatmapSnapshot, options: RenderHeatmapSvgOptions): string {
   const { period, theme, width, height } = options
   const info = universeInfo(snapshot.universe)
   const periodLabel = PERIOD_LABELS[period]
-  const totalStocks = snapshot.sectors.reduce((sum, sector) => sum + sector.stocks.length, 0)
-  const sizeHint = info.sizedBy === 'index-weight' ? 'peso no índice' : 'valor de mercado'
   const updatedAt = formatUpdatedAt(snapshot.fetchedAt)
 
   const mapRect = {
     x: OUTER_PADDING,
-    y: HEADER_HEIGHT + 6,
+    y: HEADER_HEIGHT + 8,
     width: width - OUTER_PADDING * 2,
-    height: height - HEADER_HEIGHT - FOOTER_HEIGHT - 12,
+    height: height - HEADER_HEIGHT - OUTER_PADDING - 8,
   }
 
   const laidOutSectors = squarify(
@@ -292,39 +269,28 @@ export function renderHeatmapSvg(snapshot: HeatmapSnapshot, options: RenderHeatm
     SECTOR_GAP,
   )
 
-  const gradientStops = COLOR_STOPS.map(
-    ([at, color]) => `<stop offset="${round(((at + 1) / 2) * 100)}%" stop-color="${rgbHex(color)}"/>`,
-  ).join('')
-
   const headerTitle = `MarketMap · ${info.title}`
-  const renderedTitle = truncateText(headerTitle, width - 290, 7.6)
-  const pillX = Math.min(width - 220, 30 + renderedTitle.length * 7.6 + 10)
-  const pillWidth = Math.max(32, periodLabel.length * 7.5 + 14)
+  const renderedTitle = truncateText(headerTitle, width - 190, 7.2)
 
   const sectorsMarkup =
     laidOutSectors.length > 0
       ? laidOutSectors.map((sectorRect) => renderSector(sectorRect.item, sectorRect, period)).join('')
       : `<text class="muted" x="${round(width / 2)}" y="${round(height / 2)}" text-anchor="middle">Sem dados disponíveis para este mercado.</text>`
 
-  const ariaLabel = `MarketMap ${info.title} (${periodLabel}) — ${totalStocks} ativos`
+  const ariaLabel = `MarketMap ${info.title} (${periodLabel})`
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(ariaLabel)}">`,
     `<title>${escapeXml(ariaLabel)}</title>`,
-    `<defs><linearGradient id="hm-scale" x1="0%" y1="0%" x2="100%" y2="0%">${gradientStops}</linearGradient></defs>`,
     themeStyles(theme),
     `<rect class="bg" x="0" y="0" width="${width}" height="${height}" rx="10"/>`,
     `<rect class="chrome" x="0.5" y="0.5" width="${width - 1}" height="${HEADER_HEIGHT}" rx="10"/>`,
     `<rect class="chrome" x="0.5" y="${HEADER_HEIGHT - 10}" width="${width - 1}" height="10.5"/>`,
     `<line class="border" x1="0" y1="${HEADER_HEIGHT}" x2="${width}" y2="${HEADER_HEIGHT}"/>`,
-    `<circle cx="18" cy="${round(HEADER_HEIGHT / 2)}" r="4.5" fill="#30cc5a"/>`,
-    `<text class="title" x="30" y="${round(HEADER_HEIGHT / 2 + 5)}">${escapeXml(renderedTitle)}</text>`,
-    `<rect class="pill-bg" x="${round(pillX)}" y="${round(HEADER_HEIGHT / 2 - 10)}" width="${round(pillWidth)}" height="20" rx="5"/>`,
-    `<text class="pill-text" x="${round(pillX + pillWidth / 2)}" y="${round(HEADER_HEIGHT / 2 + 4)}" text-anchor="middle">${escapeXml(periodLabel)}</text>`,
-    width >= 600 ? renderLegend(width - 150, HEADER_HEIGHT / 2 - 4, period) : '',
+    `<circle cx="18" cy="${round(HEADER_HEIGHT / 2)}" r="4" fill="#30cc5a"/>`,
+    `<text class="title" x="30" y="${round(HEADER_HEIGHT / 2 + 4.5)}">${escapeXml(renderedTitle)}</text>`,
+    updatedAt ? `<text class="muted" x="${width - OUTER_PADDING - 4}" y="${round(HEADER_HEIGHT / 2 + 4)}" text-anchor="end">${escapeXml(updatedAt)}</text>` : '',
     sectorsMarkup,
-    `<text class="muted" x="${OUTER_PADDING + 2}" y="${height - 9}">${escapeXml(`${totalStocks} ativos · tamanho = ${sizeHint}`)}</text>`,
-    `<text class="muted" x="${width - OUTER_PADDING - 2}" y="${height - 9}" text-anchor="end">${escapeXml(updatedAt ? `${updatedAt} · market-map.furlanetto.me` : 'market-map.furlanetto.me')}</text>`,
     `<rect class="border" x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="10"/>`,
     `</svg>`,
   ].join('')

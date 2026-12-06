@@ -1,4 +1,10 @@
+import { isUniverse } from '@hypeinvest/contracts'
+import type { Universe } from '@hypeinvest/contracts'
 import { z } from 'zod'
+
+const DEFAULT_WARMER_TOP_UNIVERSES = 5
+const DEFAULT_WARMER_INTERVAL_MS = 45_000
+const DEFAULT_WARMER_SEED_UNIVERSES = 'b3,sp500,nasdaq100'
 
 const emptyToUndefined = (value: unknown) => (value === '' ? undefined : value)
 
@@ -37,6 +43,9 @@ export const envSchema = z.object({
   THROTTLE_LIMIT: positiveIntWithDefault(120),
   CORS_ORIGIN: optionalText,
   WEB_DIST_DIR: optionalText,
+  WARMER_TOP_UNIVERSES: nonNegativeIntWithDefault(DEFAULT_WARMER_TOP_UNIVERSES),
+  WARMER_INTERVAL_MS: positiveIntWithDefault(DEFAULT_WARMER_INTERVAL_MS),
+  WARMER_SEED_UNIVERSES: z.preprocess(emptyToUndefined, z.string().min(1).default(DEFAULT_WARMER_SEED_UNIVERSES)),
 })
 
 export type RawEnv = z.infer<typeof envSchema>
@@ -51,6 +60,12 @@ export type ClickHouseConfig = {
   user: string
   password: string
   database: string
+}
+
+export type WarmerConfig = {
+  topUniverses: number
+  intervalMs: number
+  seedUniverses: Universe[]
 }
 
 export type AppEnv = {
@@ -70,6 +85,16 @@ export type AppEnv = {
   }
   corsOrigin: string | undefined
   webDistDir: string | undefined
+  warmer: WarmerConfig
+}
+
+function parseSeedUniverses(raw: string): Universe[] {
+  const unique = new Set<Universe>()
+  for (const part of raw.split(',')) {
+    const candidate = part.trim()
+    if (candidate && isUniverse(candidate)) unique.add(candidate)
+  }
+  return [...unique]
 }
 
 export function parseEnv(source: Record<string, string | undefined>): AppEnv {
@@ -108,5 +133,10 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
     },
     corsOrigin: env.CORS_ORIGIN,
     webDistDir: env.WEB_DIST_DIR,
+    warmer: {
+      topUniverses: env.WARMER_TOP_UNIVERSES,
+      intervalMs: env.WARMER_INTERVAL_MS,
+      seedUniverses: parseSeedUniverses(env.WARMER_SEED_UNIVERSES),
+    },
   }
 }
