@@ -1,5 +1,7 @@
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfvars
+*.tfvars.json
 .env
 crash.log

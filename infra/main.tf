@@ -18,14 +18,14 @@ terraform {
 }
 
 locals {
-  dokploy_endpoint     = "https://panel.furlanetto.me"
-  github_provider_name = "random-projects"
-  github_owner         = "Furlanetto-Dev"
-  github_repository    = "MarketMap"
-  github_branch        = "main"
-  server_ip            = "187.77.49.96"
-  dns_zone             = "furlanetto.me"
-  subdomains           = toset(["b3-heatmap", "market-map"])
+  dokploy_endpoint     = var.dokploy_endpoint
+  github_provider_name = var.github_provider_name
+  github_owner         = var.github_owner
+  github_repository    = var.github_repository
+  github_branch        = var.github_branch
+  server_ip            = var.server_ip
+  dns_zone             = var.dns_zone
+  subdomains           = var.subdomains
   app_port             = 8811
   database_name        = "hypeinvest"
   database_user        = "hypeinvest"
