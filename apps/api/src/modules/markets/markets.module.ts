@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { B3CloseRecorderService } from '@/modules/markets/b3/b3-close-recorder.service'
 import { B3HeatmapService } from '@/modules/markets/b3/b3-heatmap.service'
 import { B3HistoryRepository } from '@/modules/markets/b3/b3-history.repository'
+import { HeatmapEmbedService } from '@/modules/markets/embed/heatmap-embed.service'
 import { GlobalMarketService } from '@/modules/markets/global/global-market.service'
 import { UsClosesRepository } from '@/modules/markets/global/us-closes.repository'
 import { MarketsController } from '@/modules/markets/markets.controller'
@@ -16,6 +17,7 @@ import { MarketsService } from '@/modules/markets/markets.service'
     UsClosesRepository,
     GlobalMarketService,
     MarketsService,
+    HeatmapEmbedService,
   ],
   exports: [MarketsService],
 })
