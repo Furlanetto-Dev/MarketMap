@@ -2,7 +2,41 @@
 
 Mapa de calor interativo (treemap) de ações da **B3** e bolsas globais, com histórico de preços ajustado por desdobramentos/grupamentos/bonificações, comparação por período (`1D`, `30D`, `YTD`, `1A`, `Tudo`) e suporte a execução embarcada como **Discord Activity**.
 
-> Internamente os pacotes e serviços usam o namespace `hypeinvest`.
+<p align="center">
+  <a href="https://market-map.furlanetto.me" target="_blank" rel="noopener noreferrer">
+    <img src="https://market-map.furlanetto.me/api/embed/heatmap.svg?universe=ibov&period=1d&theme=auto" alt="MarketMap — Ibovespa ao vivo" width="100%" />
+  </a>
+</p>
+
+<details>
+  <summary>Ver outros mercados ao vivo (S&amp;P 500 · B3 30D)</summary>
+  <br />
+  <a href="https://market-map.furlanetto.me" target="_blank" rel="noopener noreferrer">
+    <img src="https://market-map.furlanetto.me/api/embed/heatmap.svg?universe=sp500&period=1d&theme=auto" alt="MarketMap — S&P 500 ao vivo" width="100%" />
+  </a>
+  <br /><br />
+  <a href="https://market-map.furlanetto.me" target="_blank" rel="noopener noreferrer">
+    <img src="https://market-map.furlanetto.me/api/embed/heatmap.svg?universe=ibov&period=30d&theme=auto" alt="MarketMap — Ibovespa 30D" width="100%" />
+  </a>
+</details>
+
+> **[Abrir app interativo →](https://market-map.furlanetto.me)** · Internamente os pacotes e serviços usam o namespace `hypeinvest`.
+
+## Embed ao vivo (GitHub README / sites)
+
+Qualquer mercado suportado pode ser embutido como SVG dinâmico via `GET /api/embed/heatmap.svg`:
+
+```markdown
+[![MarketMap — Ibovespa](https://market-map.furlanetto.me/api/embed/heatmap.svg?universe=ibov&period=1d&theme=auto)](https://market-map.furlanetto.me)
+```
+
+| Parâmetro | Padrão | Opções |
+|---|---|---|
+| `universe` | `b3` | `b3`, `ibov`, `sp500`, `nasdaq100` ou qualquer índice do catálogo (186 fontes) |
+| `period` | `1d` | `1d`, `30d`, `ytd`, `1y`, `all` |
+| `theme` | `dark` | `dark`, `light`, `auto` (segue `prefers-color-scheme`) |
+| `width` | `960` | Inteiro entre `480` e `1600` |
+| `height` | `540` | Inteiro entre `300` e `1000` |
 
 ## Stack
 
