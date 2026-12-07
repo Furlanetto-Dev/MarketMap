@@ -5,7 +5,8 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import { Test } from '@nestjs/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AppModule } from '@/app.module'
-import { parseEmbedParams } from '@/modules/markets/embed/heatmap-embed.service'
+import { injectOpenGraphMeta, resolveRequestOrigin } from '@/common/http/og-metadata'
+import { parseEmbedParams, resolveEmbedFormat } from '@/modules/markets/embed/heatmap-embed.service'
 import { colorForChangeHex, renderHeatmapSvg } from '@/modules/markets/embed/heatmap-svg.renderer'
 import { squarify } from '@/modules/markets/embed/treemap-squarify'
 
@@ -150,7 +151,34 @@ describe('parseEmbedParams & GET /api/embed/heatmap.svg', () => {
     expect(() => parseEmbedParams({ height: '100' })).toThrow('height inválido')
   })
 
-  it('serves dynamic SVG with proper image/svg+xml and Cache-Control headers', async () => {
+  it('negotiates PNG for Discord/social crawlers and SVG for browsers/GitHub Camo', () => {
+    expect(resolveEmbedFormat(undefined, { userAgent: 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)' })).toBe('png')
+    expect(resolveEmbedFormat(undefined, { userAgent: 'github-camo (abc123)' })).toBe('svg')
+    expect(resolveEmbedFormat(undefined, { accept: 'image/png,image/webp,*/*' })).toBe('png')
+    expect(resolveEmbedFormat(undefined, { accept: 'image/svg+xml,image/png,*/*' })).toBe('svg')
+    expect(resolveEmbedFormat('png', { userAgent: 'github-camo' })).toBe('png')
+    expect(resolveEmbedFormat('svg', { userAgent: 'Discordbot/2.0' })).toBe('svg')
+    expect(resolveEmbedFormat('png', {}, 'svg')).toBe('svg')
+    expect(() => resolveEmbedFormat('webp')).toThrow('formato inválido')
+  })
+
+  it('injects dynamic OpenGraph and Twitter Card meta tags pointing to the PNG embed', () => {
+    const origin = resolveRequestOrigin({ 'x-forwarded-proto': 'https', host: 'market-map.furlanetto.me' })
+    expect(origin).toBe('https://market-map.furlanetto.me')
+
+    const html = injectOpenGraphMeta(
+      '<!doctype html><html><head><title>MarketMap</title></head><body></body></html>',
+      '/?universe=sp500&period=30d',
+      origin,
+    )
+
+    expect(html).toContain('<title>MarketMap · S&amp;P 500 (30D)</title>')
+    expect(html).toContain('property="og:image" content="https://market-map.furlanetto.me/api/embed/heatmap.png?universe=sp500&amp;period=30d&amp;width=1200&amp;height=630"')
+    expect(html).toContain('name="twitter:card" content="summary_large_image"')
+    expect(html).toContain('name="theme-color" content="#30cc5a"')
+  })
+
+  it('serves unified /api/embed/heatmap (SVG and PNG) plus .svg and .png aliases with proper headers', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         AppModule.forRoot({
@@ -168,22 +196,51 @@ describe('parseEmbedParams & GET /api/embed/heatmap.svg', () => {
     await app.getHttpAdapter().getInstance().ready()
     openApps.push(app)
 
-    const res = await app.inject({
+    const svgRes = await app.inject({
       method: 'GET',
       url: '/api/embed/heatmap.svg?universe=ibov&period=1d&theme=auto&width=900&height=500',
     })
 
-    expect(res.statusCode).toBe(200)
-    expect(res.headers['content-type']).toContain('image/svg+xml')
-    expect(res.headers['cache-control']).toMatch(/^public, max-age=(60|120), s-maxage=(60|120)$/)
-    expect(res.headers['x-content-type-options']).toBe('nosniff')
-    expect(res.body).toContain('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500"')
-    expect(res.body).toContain('Ibovespa')
-    expect(res.body).toContain('PETR4')
+    expect(svgRes.statusCode).toBe(200)
+    expect(svgRes.headers['content-type']).toContain('image/svg+xml')
+    expect(svgRes.headers['cache-control']).toMatch(/^public, max-age=(60|120), s-maxage=(60|120)$/)
+    expect(svgRes.headers['x-content-type-options']).toBe('nosniff')
+    expect(svgRes.body).toContain('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500"')
+    expect(svgRes.body).toContain('Ibovespa')
+    expect(svgRes.body).toContain('PETR4')
+
+    const discordRes = await app.inject({
+      method: 'GET',
+      url: '/api/embed/heatmap?universe=ibov&period=1d&theme=auto&width=600&height=340',
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)' },
+    })
+
+    expect(discordRes.statusCode).toBe(200)
+    expect(discordRes.headers['content-type']).toBe('image/png')
+    expect(discordRes.headers['vary']).toBe('Accept, User-Agent')
+    // Valid PNG magic header: 89 50 4E 47 0D 0A 1A 0A
+    expect(discordRes.rawPayload.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true)
+
+    const pngAlias = await app.inject({
+      method: 'GET',
+      url: '/api/embed/heatmap.png?universe=ibov&width=600&height=340',
+    })
+    expect(pngAlias.statusCode).toBe(200)
+    expect(pngAlias.headers['content-type']).toBe('image/png')
+    expect(pngAlias.rawPayload.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true)
+
+    const unifiedSvg = await app.inject({
+      method: 'GET',
+      url: '/api/embed/heatmap?universe=ibov&width=600&height=340',
+      headers: { 'user-agent': 'github-camo' },
+    })
+    expect(unifiedSvg.statusCode).toBe(200)
+    expect(unifiedSvg.headers['content-type']).toContain('image/svg+xml')
+    expect(unifiedSvg.headers['vary']).toBe('Accept, User-Agent')
 
     const bad = await app.inject({
       method: 'GET',
-      url: '/api/embed/heatmap.svg?theme=neon',
+      url: '/api/embed/heatmap?theme=neon',
     })
     expect(bad.statusCode).toBe(400)
   })

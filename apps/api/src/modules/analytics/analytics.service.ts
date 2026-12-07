@@ -105,7 +105,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
         FROM http_requests
         WHERE received_at >= now() - INTERVAL ${safeDays} DAY
           AND status < 400
-          AND path IN ('/api/heatmap', '/api/embed/heatmap.svg')
+          AND path IN ('/api/heatmap', '/api/embed/heatmap', '/api/embed/heatmap.svg', '/api/embed/heatmap.png')
         GROUP BY universe
         ORDER BY hits DESC
         LIMIT ${safeLimit}

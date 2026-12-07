@@ -1,5 +1,5 @@
-import { BadRequestException, Controller, Get, Inject, Param, Query, Res } from '@nestjs/common'
-import type { FastifyReply } from 'fastify'
+import { BadRequestException, Controller, Get, Inject, Param, Query, Req, Res } from '@nestjs/common'
+import type { FastifyReply, FastifyRequest } from 'fastify'
 import {
   DEFAULT_UNIVERSE,
   HISTORY_RANGES,
@@ -20,7 +20,8 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger'
-import { HeatmapEmbedService } from '@/modules/markets/embed/heatmap-embed.service'
+import { EMBED_FORMATS, HeatmapEmbedService } from '@/modules/markets/embed/heatmap-embed.service'
+import type { EmbedFormat, EmbedQueryInput } from '@/modules/markets/embed/heatmap-embed.service'
 import { EMBED_THEMES } from '@/modules/markets/embed/heatmap-svg.renderer'
 import { MarketsService } from '@/modules/markets/markets.service'
 
@@ -71,6 +72,54 @@ export class MarketsController {
     return this.markets.history(universe, ticker, range)
   }
 
+  private async sendEmbed(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    query: EmbedQueryInput,
+    fixedFormat?: EmbedFormat,
+  ): Promise<void> {
+    const rendered = await this.embed.render(query, {
+      fixedFormat,
+      headers: {
+        accept: typeof request.headers.accept === 'string' ? request.headers.accept : undefined,
+        userAgent: typeof request.headers['user-agent'] === 'string' ? request.headers['user-agent'] : undefined,
+      },
+    })
+    reply
+      .header('Content-Type', rendered.contentType)
+      .header('Cache-Control', `public, max-age=${rendered.cacheMaxAgeSeconds}, s-maxage=${rendered.cacheMaxAgeSeconds}`)
+      .header('X-Content-Type-Options', 'nosniff')
+    if (rendered.vary) {
+      reply.header('Vary', 'Accept, User-Agent')
+    }
+    reply.send(rendered.body)
+  }
+
+  @Get('embed/heatmap')
+  @ApiOperation({ summary: 'Embed dinâmico do mapa de calor (negocia SVG para GitHub/web e PNG para Discord/social)' })
+  @ApiProduces('image/svg+xml', 'image/png')
+  @ApiQuery({ name: 'universe', required: false, description: 'Índice ou bolsa (ex: ibov, b3, sp500, nasdaq100)' })
+  @ApiQuery({ name: 'period', required: false, enum: PERIODS, description: 'Período da variação (1d, 30d, ytd, 1y, all)' })
+  @ApiQuery({ name: 'theme', required: false, enum: EMBED_THEMES, description: 'Tema visual (dark, light, auto)' })
+  @ApiQuery({ name: 'format', required: false, enum: EMBED_FORMATS, description: 'Força formato (svg ou png)' })
+  @ApiQuery({ name: 'width', required: false, description: 'Largura em px (480 a 1600; padrão 960)' })
+  @ApiQuery({ name: 'height', required: false, description: 'Altura em px (300 a 1000; padrão 540)' })
+  @ApiOkResponse({ description: 'Imagem SVG ou PNG do mapa de calor' })
+  @ApiBadRequestResponse({ description: 'Parâmetro inválido' })
+  @ApiServiceUnavailableResponse({ description: 'Fornecedor de cotações fora do ar' })
+  embedHeatmap(
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Query('universe') universe?: string,
+    @Query('period') period?: string,
+    @Query('theme') theme?: string,
+    @Query('format') format?: string,
+    @Query('width') width?: string,
+    @Query('height') height?: string,
+  ): Promise<void> {
+    return this.sendEmbed(request, reply, { universe, period, theme, format, width, height })
+  }
+
   @Get('embed/heatmap.svg')
   @ApiOperation({ summary: 'SVG dinâmico do mapa de calor para embed (GitHub README, sites e blogs)' })
   @ApiProduces('image/svg+xml')
@@ -82,7 +131,8 @@ export class MarketsController {
   @ApiOkResponse({ description: 'Imagem SVG autocontida do mapa de calor' })
   @ApiBadRequestResponse({ description: 'Parâmetro inválido' })
   @ApiServiceUnavailableResponse({ description: 'Fornecedor de cotações fora do ar' })
-  async embedHeatmapSvg(
+  embedHeatmapSvg(
+    @Req() request: FastifyRequest,
     @Res() reply: FastifyReply,
     @Query('universe') universe?: string,
     @Query('period') period?: string,
@@ -90,11 +140,29 @@ export class MarketsController {
     @Query('width') width?: string,
     @Query('height') height?: string,
   ): Promise<void> {
-    const { svg, cacheMaxAgeSeconds } = await this.embed.renderSvg({ universe, period, theme, width, height })
-    reply
-      .header('Content-Type', 'image/svg+xml; charset=utf-8')
-      .header('Cache-Control', `public, max-age=${cacheMaxAgeSeconds}, s-maxage=${cacheMaxAgeSeconds}`)
-      .header('X-Content-Type-Options', 'nosniff')
-      .send(svg)
+    return this.sendEmbed(request, reply, { universe, period, theme, width, height }, 'svg')
+  }
+
+  @Get('embed/heatmap.png')
+  @ApiOperation({ summary: 'PNG dinâmico do mapa de calor para embed (Discord, OpenGraph, WhatsApp e redes sociais)' })
+  @ApiProduces('image/png')
+  @ApiQuery({ name: 'universe', required: false, description: 'Índice ou bolsa (ex: ibov, b3, sp500, nasdaq100)' })
+  @ApiQuery({ name: 'period', required: false, enum: PERIODS, description: 'Período da variação (1d, 30d, ytd, 1y, all)' })
+  @ApiQuery({ name: 'theme', required: false, enum: EMBED_THEMES, description: 'Tema visual (dark, light, auto)' })
+  @ApiQuery({ name: 'width', required: false, description: 'Largura em px (480 a 1600; padrão 960)' })
+  @ApiQuery({ name: 'height', required: false, description: 'Altura em px (300 a 1000; padrão 540)' })
+  @ApiOkResponse({ description: 'Imagem PNG do mapa de calor' })
+  @ApiBadRequestResponse({ description: 'Parâmetro inválido' })
+  @ApiServiceUnavailableResponse({ description: 'Fornecedor de cotações fora do ar' })
+  embedHeatmapPng(
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @Query('universe') universe?: string,
+    @Query('period') period?: string,
+    @Query('theme') theme?: string,
+    @Query('width') width?: string,
+    @Query('height') height?: string,
+  ): Promise<void> {
+    return this.sendEmbed(request, reply, { universe, period, theme, width, height }, 'png')
   }
 }

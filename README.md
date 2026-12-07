@@ -22,19 +22,22 @@ Mapa de calor interativo (treemap) de ações da **B3** e bolsas globais, com hi
 
 > **[Abrir app interativo →](https://market-map.furlanetto.me)** · Internamente os pacotes e serviços usam o namespace `hypeinvest`.
 
-## Embed ao vivo (GitHub README / sites)
+## Embed ao vivo (GitHub README / Discord / sites)
 
-Qualquer mercado suportado pode ser embutido como SVG dinâmico via `GET /api/embed/heatmap.svg`:
+Qualquer mercado suportado pode ser embutido via `GET /api/embed/heatmap` (negocia **SVG** para GitHub/web e **PNG** para Discord/redes sociais) ou explicitamente por extensão (`.svg` / `.png`):
 
 ```markdown
-[![MarketMap — Ibovespa](https://market-map.furlanetto.me/api/embed/heatmap.svg?universe=ibov&period=1d&theme=auto)](https://market-map.furlanetto.me)
+[![MarketMap — Ibovespa](https://market-map.furlanetto.me/api/embed/heatmap?universe=ibov&period=1d&theme=auto)](https://market-map.furlanetto.me)
 ```
+
+No **Discord**, basta colar o link do app (`https://market-map.furlanetto.me/?universe=ibov`) para exibir o card OpenGraph com preview ao vivo, ou colar direto `https://market-map.furlanetto.me/api/embed/heatmap.png?universe=ibov`.
 
 | Parâmetro | Padrão | Opções |
 |---|---|---|
 | `universe` | `b3` | `b3`, `ibov`, `sp500`, `nasdaq100` ou qualquer índice do catálogo (186 fontes) |
 | `period` | `1d` | `1d`, `30d`, `ytd`, `1y`, `all` |
-| `theme` | `dark` | `dark`, `light`, `auto` (segue `prefers-color-scheme`) |
+| `theme` | `dark` | `dark`, `light`, `auto` (segue `prefers-color-scheme`; resolve para `dark` em PNG) |
+| `format` | auto | `svg` ou `png` (em `/api/embed/heatmap`) |
 | `width` | `960` | Inteiro entre `480` e `1600` |
 | `height` | `540` | Inteiro entre `300` e `1000` |
 

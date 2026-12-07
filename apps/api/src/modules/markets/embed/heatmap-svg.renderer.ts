@@ -162,7 +162,7 @@ function themeStyles(theme: EmbedTheme): string {
   const darkOverride = theme === 'auto' ? `@media (prefers-color-scheme: dark) { ${paletteRules(DARK_PALETTE)} }` : ''
 
   return `<style>
-    svg { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    svg { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'Liberation Sans', sans-serif; }
     ${paletteRules(basePalette)}
     ${darkOverride}
     .sector-label { font-size: 9px; font-weight: 700; letter-spacing: 0.3px; }

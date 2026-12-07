@@ -10,6 +10,7 @@ import { FastifyAdapter } from '@nestjs/platform-fastify'
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from '@/app.module'
+import { injectOpenGraphMeta, resolveRequestOrigin } from '@/common/http/og-metadata'
 import { appVersionInfo } from '@/common/version/app-version'
 import { EnvService } from '@/config/env.service'
 import { AnalyticsService } from '@/modules/analytics/analytics.service'
@@ -40,16 +41,24 @@ async function registerWebSpa(app: NestFastifyApplication, distDir: string): Pro
     index: false,
   })
 
-  const sendSpa = (_request: unknown, reply: { status: (code: number) => { type: (t: string) => { send: (body: string) => unknown } } }) =>
-    reply.status(200).type('text/html; charset=utf-8').send(indexHtml)
+  const sendSpa = (
+    request: { raw: { url?: string }; url: string; headers: Record<string, string | string[] | undefined>; protocol?: string },
+    reply: { status: (code: number) => { type: (t: string) => { send: (body: string) => unknown } } },
+  ) => {
+    const rawUrl = request.raw.url ?? request.url
+    const origin = resolveRequestOrigin(request.headers, request.protocol === 'http' ? 'http' : 'https')
+    const html = injectOpenGraphMeta(indexHtml, rawUrl, origin)
+    return reply.status(200).type('text/html; charset=utf-8').send(html)
+  }
 
   fastify.get('/', sendSpa)
   fastify.get('/*', (request, reply) => {
-    const pathname = new URL(request.raw.url ?? request.url, 'http://localhost').pathname
+    const rawUrl = request.raw.url ?? request.url
+    const pathname = new URL(rawUrl, 'http://localhost').pathname
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       return reply.status(404).send({ error: 'rota não encontrada' })
     }
-    return reply.status(200).type('text/html; charset=utf-8').send(indexHtml)
+    return sendSpa(request, reply)
   })
 }
 
