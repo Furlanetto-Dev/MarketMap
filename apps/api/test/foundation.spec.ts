@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { AppModule } from '@/app.module'
 import { API_DOCS_PATH, OPENAPI_PATH, createNestApp } from '@/bootstrap'
 import { clientIpOf } from '@/common/http/client-ip'
+import { resolveAppVersionInfo } from '@/common/version/app-version'
 import { parseEnv } from '@/config/env.schema'
 
 @Controller('api/_test')
@@ -74,11 +75,20 @@ describe('NestJS + Fastify foundation', () => {
 
     const res = await app.inject({ method: 'GET', url: '/api/health' })
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toMatchObject({
+    const health = res.json()
+    expect(health).toMatchObject({
       status: 'ok',
       runtime: 'node',
       database: 'disabled',
     })
+    expect(health.version).toMatch(/^\d+\.\d+\.\d+/)
+    expect(health.commit === null || typeof health.commit === 'string').toBe(true)
+    expect(health.builtAt === null || typeof health.builtAt === 'string').toBe(true)
+
+    const resolved = resolveAppVersionInfo({ SOURCE_COMMIT: 'abcdef1234567890', APP_BUILT_AT: '2026-12-06T21:00:00.000Z' })
+    expect(resolved.version).toMatch(/^\d+\.\d+\.\d+/)
+    expect(resolved.commit).toBe('abcdef1')
+    expect(resolved.builtAt).toBe('2026-12-06T21:00:00.000Z')
 
     // Helmet headers present; X-Frame-Options disabled so Discord Activity iframe is allowed via CSP frame-ancestors
     expect(res.headers['x-content-type-options']).toBe('nosniff')
