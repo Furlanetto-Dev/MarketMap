@@ -10,6 +10,7 @@ import { FastifyAdapter } from '@nestjs/platform-fastify'
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from '@/app.module'
+import { appVersionInfo } from '@/common/version/app-version'
 import { EnvService } from '@/config/env.service'
 import { AnalyticsService } from '@/modules/analytics/analytics.service'
 import { registerHttpAnalyticsHook } from '@/modules/analytics/http-analytics.hook'
@@ -97,7 +98,7 @@ export async function createNestApp(options: CreateNestAppOptions = {}): Promise
     const swaggerConfig = new DocumentBuilder()
       .setTitle('hypeinvest API')
       .setDescription('Mapa de calor das bolsas do Brasil e do mundo.')
-      .setVersion('1.0.0')
+      .setVersion(appVersionInfo().version)
       .build()
     const document = SwaggerModule.createDocument(app, swaggerConfig)
     SwaggerModule.setup(API_DOCS_PATH, app, document, {
