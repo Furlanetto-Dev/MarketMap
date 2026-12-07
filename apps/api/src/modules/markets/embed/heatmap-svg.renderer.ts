@@ -40,13 +40,13 @@ const PERIOD_LABELS: Record<Period, string> = {
   all: 'Tudo',
 }
 
-const HEADER_HEIGHT = 38
-const OUTER_PADDING = 10
-const SECTOR_GAP = 4
-const TILE_GAP = 1.5
-const SECTOR_HEADER_HEIGHT = 18
-const MIN_SECTOR_WIDTH_FOR_HEADER = 72
-const MIN_SECTOR_HEIGHT_FOR_HEADER = 44
+const HEADER_HEIGHT = 28
+const OUTER_PADDING = 2
+const SECTOR_GAP = 2
+const TILE_GAP = 1
+const SECTOR_HEADER_HEIGHT = 14
+const MIN_SECTOR_WIDTH_FOR_HEADER = 60
+const MIN_SECTOR_HEIGHT_FOR_HEADER = 34
 const MISSING_CHANGE_FILL = '#2b2f38'
 
 const BRAZIL_TIMESTAMP_FORMAT = new Intl.DateTimeFormat('pt-BR', {
@@ -165,9 +165,9 @@ function themeStyles(theme: EmbedTheme): string {
     svg { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
     ${paletteRules(basePalette)}
     ${darkOverride}
-    .sector-label { font-size: 10px; font-weight: 700; letter-spacing: 0.35px; }
-    .title { font-size: 13px; font-weight: 700; }
-    .muted { font-size: 11px; }
+    .sector-label { font-size: 9px; font-weight: 700; letter-spacing: 0.3px; }
+    .title { font-size: 12px; font-weight: 700; }
+    .muted { font-size: 10px; }
     .tile-ticker { fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
     .tile-change { fill: rgba(255, 255, 255, 0.92); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
   </style>`
@@ -180,27 +180,27 @@ function renderStockTile(stock: HeatmapStock, rect: { x: number; y: number; widt
   const change = changeFor(stock, period)
   const fill = colorForChangeHex(change, period)
   const parts: string[] = [
-    `<rect x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" rx="2" fill="${fill}"/>`,
+    `<rect x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" rx="1" fill="${fill}"/>`,
   ]
 
   const cx = x + width / 2
   const cy = y + height / 2
 
-  const maxFontForWidth = (width - 6) / (Math.max(4, stock.ticker.length) * 0.62)
-  const maxFontForHeight = height * 0.34
-  const tickerFont = Math.min(20, maxFontForWidth, maxFontForHeight)
+  const maxFontForWidth = (width - 6) / (Math.max(3, stock.ticker.length) * 0.68)
+  const maxFontForHeight = height * 0.42
+  const tickerFont = Math.min(22, maxFontForWidth, maxFontForHeight)
 
-  if (tickerFont >= 7.5 && height >= 16) {
-    const changeFont = Math.max(7.5, Math.min(13, tickerFont * 0.72))
+  if (tickerFont >= 6.0 && height >= 11) {
+    const changeFont = Math.max(6.0, Math.min(13, tickerFont * 0.72))
     const changeText = change !== null ? formatPercent(change) : ''
     const showChange =
       change !== null &&
-      height >= tickerFont + changeFont + 10 &&
-      changeText.length * changeFont * 0.58 <= width - 6
+      height >= tickerFont + changeFont + 6 &&
+      changeText.length * changeFont * 0.62 <= width - 6
 
     if (showChange) {
-      const tickerY = cy - changeFont * 0.56
-      const changeY = cy + tickerFont * 0.58
+      const tickerY = cy - changeFont * 0.54
+      const changeY = cy + tickerFont * 0.56
       parts.push(`<text class="tile-ticker" x="${round(cx)}" y="${round(tickerY)}" font-size="${round(tickerFont)}">${escapeXml(stock.ticker)}</text>`)
       parts.push(`<text class="tile-change" x="${round(cx)}" y="${round(changeY)}" font-size="${round(changeFont)}">${escapeXml(changeText)}</text>`)
     } else {
@@ -213,10 +213,10 @@ function renderStockTile(stock: HeatmapStock, rect: { x: number; y: number; widt
 
 function renderSector(sector: HeatmapSector, rect: { x: number; y: number; width: number; height: number }, period: Period): string {
   const { x, y, width, height } = rect
-  if (width < 2 || height < 2) return ''
+  if (width < 1.5 || height < 1.5) return ''
 
   const showHeader = width >= MIN_SECTOR_WIDTH_FOR_HEADER && height >= MIN_SECTOR_HEIGHT_FOR_HEADER
-  const contentRect = insetRect(rect, showHeader ? SECTOR_HEADER_HEIGHT : 2, 2, 2, 2)
+  const contentRect = insetRect(rect, showHeader ? SECTOR_HEADER_HEIGHT : 0.5, 0.5, 0.5, 0.5)
   const tiles = squarify(
     sector.stocks.map((stock) => ({ item: stock, value: stock.size })),
     contentRect,
@@ -224,21 +224,21 @@ function renderSector(sector: HeatmapSector, rect: { x: number; y: number; width
   )
 
   const parts: string[] = [
-    `<rect class="sector" x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" rx="4"/>`,
+    `<rect class="sector" x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}" rx="2"/>`,
   ]
 
   if (showHeader) {
     const sectorChange = weightedChangePercent(sector.stocks, period)
-    const changeSuffix = sectorChange !== null && width >= 145 ? ` ${formatPercent(sectorChange)}` : ''
-    const availableTitleWidth = width - 12 - changeSuffix.length * 6.8
-    const title = truncateText(sector.name.toUpperCase(), availableTitleWidth, 7.0)
+    const changeSuffix = sectorChange !== null && width >= 120 ? ` ${formatPercent(sectorChange)}` : ''
+    const availableTitleWidth = width - 8 - changeSuffix.length * 6.0
+    const title = truncateText(sector.name.toUpperCase(), availableTitleWidth, 6.2)
     if (title) {
-      parts.push(`<text class="sector-label" x="${round(x + 5)}" y="${round(y + 12.5)}">${escapeXml(title)}</text>`)
+      parts.push(`<text class="sector-label" x="${round(x + 3.5)}" y="${round(y + 10)}">${escapeXml(title)}</text>`)
     }
     if (changeSuffix) {
       const changeColor = sectorChange! > 0 ? '#3fb950' : sectorChange! < 0 ? '#f85149' : '#8b949e'
       parts.push(
-        `<text x="${round(x + width - 5)}" y="${round(y + 12.5)}" text-anchor="end" font-size="10" font-weight="700" fill="${changeColor}">${escapeXml(changeSuffix.trim())}</text>`,
+        `<text x="${round(x + width - 3.5)}" y="${round(y + 10)}" text-anchor="end" font-size="9" font-weight="700" fill="${changeColor}">${escapeXml(changeSuffix.trim())}</text>`,
       )
     }
   }
@@ -258,9 +258,9 @@ export function renderHeatmapSvg(snapshot: HeatmapSnapshot, options: RenderHeatm
 
   const mapRect = {
     x: OUTER_PADDING,
-    y: HEADER_HEIGHT + 8,
+    y: HEADER_HEIGHT + OUTER_PADDING,
     width: width - OUTER_PADDING * 2,
-    height: height - HEADER_HEIGHT - OUTER_PADDING - 8,
+    height: height - HEADER_HEIGHT - OUTER_PADDING * 2,
   }
 
   const laidOutSectors = squarify(
@@ -270,7 +270,7 @@ export function renderHeatmapSvg(snapshot: HeatmapSnapshot, options: RenderHeatm
   )
 
   const headerTitle = `MarketMap · ${info.title}`
-  const renderedTitle = truncateText(headerTitle, width - 190, 7.2)
+  const renderedTitle = truncateText(headerTitle, width - 160, 6.8)
 
   const sectorsMarkup =
     laidOutSectors.length > 0
@@ -282,16 +282,18 @@ export function renderHeatmapSvg(snapshot: HeatmapSnapshot, options: RenderHeatm
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(ariaLabel)}">`,
     `<title>${escapeXml(ariaLabel)}</title>`,
+    `<defs><clipPath id="hm-frame"><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="8"/></clipPath></defs>`,
     themeStyles(theme),
-    `<rect class="bg" x="0" y="0" width="${width}" height="${height}" rx="10"/>`,
-    `<rect class="chrome" x="0.5" y="0.5" width="${width - 1}" height="${HEADER_HEIGHT}" rx="10"/>`,
-    `<rect class="chrome" x="0.5" y="${HEADER_HEIGHT - 10}" width="${width - 1}" height="10.5"/>`,
+    `<g clip-path="url(#hm-frame)">`,
+    `<rect class="bg" x="0" y="0" width="${width}" height="${height}"/>`,
+    `<rect class="chrome" x="0" y="0" width="${width}" height="${HEADER_HEIGHT}"/>`,
     `<line class="border" x1="0" y1="${HEADER_HEIGHT}" x2="${width}" y2="${HEADER_HEIGHT}"/>`,
-    `<circle cx="18" cy="${round(HEADER_HEIGHT / 2)}" r="4" fill="#30cc5a"/>`,
-    `<text class="title" x="30" y="${round(HEADER_HEIGHT / 2 + 4.5)}">${escapeXml(renderedTitle)}</text>`,
-    updatedAt ? `<text class="muted" x="${width - OUTER_PADDING - 4}" y="${round(HEADER_HEIGHT / 2 + 4)}" text-anchor="end">${escapeXml(updatedAt)}</text>` : '',
+    `<circle cx="13" cy="${round(HEADER_HEIGHT / 2)}" r="3.5" fill="#30cc5a"/>`,
+    `<text class="title" x="23" y="${round(HEADER_HEIGHT / 2 + 4)}">${escapeXml(renderedTitle)}</text>`,
+    updatedAt ? `<text class="muted" x="${width - 10}" y="${round(HEADER_HEIGHT / 2 + 3.5)}" text-anchor="end">${escapeXml(updatedAt)}</text>` : '',
     sectorsMarkup,
-    `<rect class="border" x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="10"/>`,
+    `</g>`,
+    `<rect class="border" x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="8"/>`,
     `</svg>`,
   ].join('')
 }
