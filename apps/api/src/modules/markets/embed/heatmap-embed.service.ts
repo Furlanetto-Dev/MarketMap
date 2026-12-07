@@ -15,8 +15,8 @@ const MAX_WIDTH = 1600
 const MIN_HEIGHT = 300
 const MAX_HEIGHT = 1000
 const MAX_CACHE_ENTRIES = 100
-const IN_SESSION_CACHE_SECONDS = 300
-const OFF_SESSION_CACHE_SECONDS = 900
+const IN_SESSION_CACHE_SECONDS = 60
+const OFF_SESSION_CACHE_SECONDS = 120
 
 export type EmbedQueryInput = {
   universe?: string
