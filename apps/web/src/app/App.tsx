@@ -220,6 +220,15 @@ export function App() {
                 {snapshot.source === 'fake' ? 'Dados simulados · ' : ''}Atualizado às {formatTime(snapshot.fetchedAt)}
               </span>
             )}
+            <a
+              href="https://github.com/Furlanetto-Dev/MarketMap/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tabular-nums text-ink-muted/75 transition-colors hover:text-ink"
+              title={`v${__APP_VERSION__}${__APP_COMMIT__ ? ` (${__APP_COMMIT__})` : ''} · build ${__APP_BUILT_AT__}Z`}
+            >
+              v{__APP_VERSION__}
+            </a>
           </div>
         </header>
       )}
