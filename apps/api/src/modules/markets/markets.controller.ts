@@ -93,7 +93,7 @@ export class MarketsController {
     const { svg, cacheMaxAgeSeconds } = await this.embed.renderSvg({ universe, period, theme, width, height })
     reply
       .header('Content-Type', 'image/svg+xml; charset=utf-8')
-      .header('Cache-Control', `public, max-age=${cacheMaxAgeSeconds}`)
+      .header('Cache-Control', `public, max-age=${cacheMaxAgeSeconds}, s-maxage=${cacheMaxAgeSeconds}`)
       .header('X-Content-Type-Options', 'nosniff')
       .send(svg)
   }

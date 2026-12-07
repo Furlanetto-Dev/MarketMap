@@ -175,7 +175,7 @@ describe('parseEmbedParams & GET /api/embed/heatmap.svg', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toContain('image/svg+xml')
-    expect(res.headers['cache-control']).toMatch(/^public, max-age=\d+$/)
+    expect(res.headers['cache-control']).toMatch(/^public, max-age=(60|120), s-maxage=(60|120)$/)
     expect(res.headers['x-content-type-options']).toBe('nosniff')
     expect(res.body).toContain('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500"')
     expect(res.body).toContain('Ibovespa')
