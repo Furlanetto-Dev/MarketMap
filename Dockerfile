@@ -14,7 +14,7 @@ ENV SOURCE_COMMIT=$SOURCE_COMMIT
 ENV GIT_SHA=$GIT_SHA
 RUN bun run build && node -e "const fs=require('node:fs');const sha=(process.env.SOURCE_COMMIT||process.env.GIT_SHA||'').trim().slice(0,7)||null;fs.writeFileSync('apps/api/dist/build-meta.json',JSON.stringify({commit:sha,builtAt:new Date().toISOString()}));"
 
-FROM oven/bun:1.3.14 AS prod-deps
+FROM oven/bun:1.3.14-alpine AS prod-deps
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY packages/contracts/package.json ./packages/contracts/
